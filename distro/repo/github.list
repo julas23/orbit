@@ -30,3 +30,8 @@ upscayl/upscayl                            -linux\.deb$
 hakandundar34coding/system-monitoring-center _all\.deb$
 balena-io/etcher                           ^balena-etcher_.*_amd64\.deb$
 4gray/iptvnator                            -linux-amd64\.deb$
+# Added 2026-11-22 (linux/packages/debian.json)
+kubernetes-sigs/headlamp                   ^headlamp_.*_amd64\.deb$
+beekeeper-studio/beekeeper-studio          ^beekeeper-studio_.*_amd64\.deb$
+sxyazi/yazi                                ^yazi-x86_64-unknown-linux-gnu\.deb$
+tangency-labs/solidcraft                   ^solidcraft-.*-linux-x86_64\.deb$

@@ -89,9 +89,14 @@ while read -r repo pattern; do
         echo "!! $repo: no asset matching $pattern"
         continue
     fi
-    file="$INCOMING/github/${url##*/}"
+    # An asset whose name has no version (yazi's) gets the release tag in
+    # front, or a new release would never be downloaded over the old file.
+    asset=${url##*/}
+    tag=${url%/*}; tag=${tag##*/}
+    [[ "$asset" == *"${tag#v}"* ]] || asset="${tag}_$asset"
+    file="$INCOMING/github/$asset"
     if [[ ! -s "$file" ]]; then
-        echo "-> $repo: ${url##*/}"
+        echo "-> $repo: $asset"
         curl -fsSL -o "$file.part" "$url" && mv "$file.part" "$file"
     fi
     # Only the newest of each package stays.
