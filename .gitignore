@@ -1,2 +1,5 @@
 /target
 **/*.rs.bk
+graphify-out/
+# Private: sales and partnership plans stay out of the public repository
+docs/PLANO-COMERCIAL.md

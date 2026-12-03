@@ -199,15 +199,23 @@ project's). Tailscale left out (the user uses it only in specific cases).
 - [ ] The keyboard on the installer's screen: the Live's layout preselected,
   a field to try it, and the password typed with it; written first in
   `/etc/default/keyboard` (testers of the ISO could not log in after
-  installing: the debian-installer forced US without asking; asked since
-  2026-11-21 as a stopgap).
+  installing: the debian-installer forced US without asking). The
+  debian-installer asks for it and keeps it first since 2026-11-21
+  (11afdec); `orbit-install`'s own screen still to do.
 - [ ] Detection (disks, network cards and their addresses, a DHCP that
   answered, the GPU), the proposal table, the one screen (Desktop / Server
   preselected, the multimedia kit, "Without a graphical session", user,
   password, name, "Change…").
-- [ ] The install steps taken out of the debian-installer (`early.sh`,
-  `late.sh`, `home.sh`, `finish-install.d/`) for both to share; the copy of
-  the Live; the purpose's services switched on through
+- [x] The install steps taken out of the debian-installer for both to share
+  (2026-11-21, 492fa64): `distro/install/steps.sh` (subvolumes, the
+  encrypted /home, the kept /home, systemd-boot and UKIs, snapper, apt,
+  locale, keyboard), called by `late.sh` and `95orbit-finish`; and
+  `orbit-install-backend`, the root half of `orbit-install` (a checked plan
+  file, the password on stdin, the whole disk partitioned, the Live's
+  squashfs copied, the live packages dropped, the user made, progress on
+  stdout).
+- [ ] What the backend does not do yet: BIOS, and a kept `/home` (both still
+  the debian-installer's); the purpose's services switched on through
   `orbit-services-helper`; the desktop packages dropped for a headless
   server.
 - [ ] The router role (two cards, one public): NAT and the `forward` chain
@@ -550,15 +558,25 @@ with Step 2; the phases then run alongside the steps above.
 - [ ] Phase 4: animations, shadows, blur, gestures, overview.
   - [x] Shadows under floating windows (`shadows: floating|all|none`, `shadow_color`, `shadow_size`; a shader as the border), new windows fade in (`animations`, off with the effects on battery), three-finger swipes walk the areas (`gestures`) (2026-11-08, shadows seen nested).
   - [ ] Blur behind translucent windows, the overview (an exposé of the areas), animated moves.
-- [ ] Phase 5: `orbit-remote-server` (§9, phase 1 working 2026-10-23), Jarvis wallpaper, orbit-aigent integrated with the core, own monitor settings, `orbit-keys` (password app).
+- [ ] Phase 5: `orbit-remote-server` (§9, phase 1 working 2026-10-23), Jarvis wallpaper, orbit-aigent integrated with the core, own monitor settings (done in Orbit-Settings, §14); the password app is
+  `orbit-safe` (§8).
+- [ ] Multi-GPU (found on the think 2026-11-10): the core opens one DRM device only (`ORBIT_DRM_DEVICE` picks which); a monitor on the other card (the Intel's HDMI) is ignored. Smithay's GpuManager/MultiRenderer, a DrmDevice per card, rendering on one and copying to the other. Worked around on the think with both monitors on the RX. A milestone of its own (review 2026-11-23): it touches buffer allocation (gbm/DMA-BUF) and the render path, so it should not hold anything else back.
+- [ ] Failures kept apart (review 2026-11-23): the panel, the dock or any client crashing must leave the session whole. `orbit-session` starts each once and nobody brings them back (the panel's segfault on 2026-11-11 left the think without one until it was started by hand); a supervisor in `orbit-session` (or user units) that restarts them, with a limit so a crash loop stops.
+- [ ] Edge cases tested on purpose, not only met in daily use (review 2026-11-23: daily use tends to work around a bug instead of isolating it): a monitor unplugged and replugged, a mode change, suspend and resume, the network lost under the remote edition, the local voice's server busy. A short script per case, run before a release.
 
 ## 5. Panel
 
 - [x] Uniform clicks for the old status modules (network, keyboard, battery, notifications): left the quick part, right the full one, the wheel a value (2026-10-22).
+- [ ] Segfault on monitor hotplug (the think, 2026-11-11, in libgobject): the HDMI monitor dropped its signal and came back 7 s later, and the panel died; dock and notify survived. Probably a reference kept to the GdkMonitor or layer-shell window of the output that went away. Handle an output removed and added (drop and recreate its window); the restart above covers what is left.
+- [ ] Workspace 4's colour (the user, 2026-12-03): `orbit_area4` is grey (`#3a3f47`, light `#6b7280`) beside area 1's dark blue (`#1b3358`), and the two are hard to tell apart; area 4 white, in the workspaces module and on the window list's buttons (`.windows .window.area-4`), in `data/palette-dark.css` and `data/palette-light.css`.
+- [ ] Calendar's right-click menu: the time zone, as the clock's menu has (the user, 2026-12-03). The rest of the user's list for the weather, calendar, clock and spectrum modules was checked in the code and exists: a left click on the weather opens the full card that any click closes, a right click refresh, place, interval and icons; the calendar and the clock open the agenda over every window (Google and Outlook through their ICS links, read only), the clock's menu its settings, refresh, zone, world clocks and look; the spectrum's left click the next look, its right click looks, colours, rate and refresh.
+- [ ] The agenda writing back to Google Calendar and Outlook (today read only, from their ICS links): only if wanted; it means OAuth and each one's API.
 
 ## 5a. Dock
 
 - [x] Adding a separator did nothing when the right click was on a gap or a separator: it went to the end of the list, where a separator does not show. Now it goes where the pointer is (launchers and AppImages too); tested nested (2026-10-23).
+- [ ] Separators still fail on the installed dock (the user, 2026-12-03): one added does not show (only a launcher added shows), and a separator cannot be moved. The code says both work since 57a6a48 (2026-11-04: as many as wanted, anywhere, dragged like a launcher), and the think runs a dock built after it (f5e1603), so it is a bug: reproduce it on the think first (edit mode, right click, "Add separator", then drag it).
+- [ ] Memory (measured 2026-10-19 on sway: 146 MB PSS, 122 MB of it cairo; the panel 52 MB): suspected the ~50 theme icons. Measure over a few days of real use with `heaptrack` (or DHAT) and `smem` to find the cache or callback holding it: icons or textures kept, widgets recreated on window or monitor events, a cache with no limit (review 2026-11-23).
 
 ## 6. Apps
 
@@ -574,7 +592,18 @@ with Step 2; the phases then run alongside the steps above.
 | orbit-edit | high | Done (alpha) | A real text editor |
 | orbit-aigent | high | Working (alpha) | Voice layer for talking to coding agents (Claude Code, Codex CLI, Gemini CLI, OpenCode, Kimi Code): Whisper + Piper, latency; ships together with its panel widget (§13) |
 
-Only the station pair (§9) is still to be started.
+Also done since: orbit-settings, orbit-term, orbit-safe, orbit-run,
+orbit-pathfinder, orbit-wallpaper; the station pair is in §9.
+
+- [ ] Orbit-Calc failed once with "Exec format error" from
+  `/run/user/1000/orbit-bin/orbit-calc` (the user, 2026-12-03). On the think
+  the binary and the link are fine (x86-64, 0.1.0+git…f5e1603), and the
+  links were made again at 19:12 that day: find on which machine it
+  happened; a binary caught half-written by an upgrade is the likely cause,
+  in which case `10-path.sh` could link only complete ELF files.
+- [ ] Orbit-Blink opens tiled and takes space on the desktop (the user,
+  2026-12-03): it should float by itself, at its own size (an xdg-dialog
+  hint or a default `rules:` entry in the core for its app_id).
 
 ## 7. Orbit Linux (`orbit-linux.txt`, plan in `docs/PLANO-DISTRO.md`)
 
@@ -584,6 +613,7 @@ own installer (Rust + GTK4, running in orbit-core), EFISTUB as UKI with the
 **An existing `/home` is never formatted.**
 
 - [x] Phase A: `distro/ci/build.sh` builds the debs in a Debian 13 container (`docker run debian:trixie`, 28 packages, 2026-10-23). It ran in GitHub Actions until 2026-11-21; GitHub now keeps only the code. Publishing stays at home.
+- [ ] One command at home for the whole release (review 2026-11-23: keeping the apt repository and the ISO by hand eats quiet hours): build the debs, build the ISO, boot it in a VM as a smoke test, publish to the repository, so a release costs no attention.
 - [x] Phase A: the hp on the packages instead of `install.sh` (the think is, since 2026-10-23): orbit-desktop, orbit-remote-server, orbit-local-station, orbit-aigent and ArtCraft's 14 from the local repository, LibreOffice purged, `/usr/local/bin/orbit-*` and `~/.local/bin/orbit-*` removed (2026-10-24). To verify after a reboot.
 - [x] The keyring prompter's D-Bus service in `orbit-prompter` (`/usr/share/dbus-1/services/`), gcr's file of the same name set aside by `dpkg-divert`; no copy by hand in the home any more (2026-10-24).
 - [x] Packaging: `orbit-notify` says `Provides: notification-daemon` and `orbit-polkit` `Provides: polkit-1-auth-agent`, so dunst and the other polkit agents can go without taking blueman and network-manager-applet along (2026-10-23).
@@ -593,6 +623,10 @@ own installer (Rust + GTK4, running in orbit-core), EFISTUB as UKI with the
 - [x] Phase A: `orbit-ruffle`, Ruffle's own nightly (the one the hp runs, 2026-10-20), pinned and checked, the same file every build; `orbit-play` suggests it (2026-10-23).
 - [ ] Phase B: `orbit-studio` with ArtCraft mirrored; Orbit egui theme. Done when a fresh Debian 13 VM becomes this desktop with `apt install orbit-desktop orbit-studio`. Its packages resolve: a clean `debian:trixie` container with the local repository plans 1155 packages, every Orbit and ArtCraft one among them (2026-10-23); the VM itself and the egui theme still to do.
 - [ ] Phase C (after core Phase 2): `orbit-install` and the ISO — disk, hostname, user, password; "will format X / will keep Y" confirmation; existing `/home` reused with the owner's UID — a partition holding user data that is clearly the `/home` mount (partition, LVM, LUKS, btrfs `@home`) is kept as it is, never formatted; a single partition with `/` and `/home` together has everything but `/home` deleted and the install goes on in that same partition; "wipe everything and start from scratch" is always offered as an alternative; progress and log on screen; automated install test in a Proxmox VM.
+- [ ] systemd-boot does not count boot tries on the think (found with
+  Settings B7, 2026-11-15): the UKIs keep their `+3`, and `systemd-bless-boot
+  status` says "Couldn't determine boot state", so PLANO-DISTRO §6.3's
+  fallback to the older kernel does not work.
 - [ ] Phase D: site, docs, stable/testing channels, security policy, arm64 image, check the "Orbit Linux" name.
 - [ ] Packages without an official `.deb` (Popsicle, Ghostty, AniCraft, craft-fonts): AppImage managed by Orbit, or own package.
 - [x] Update `docs/PLANO-DISTRO.md` §9: the "orbit-greet doesn't exist yet" risk is gone (2026-10-22).
@@ -672,7 +706,8 @@ Pending:
 - [x] The server started with the session: on the Julas VM a `startup:` line in `~/.config/orbit/core.yaml` (hostname-guarded, behind the lock, log `~/.local/state/orbit/remote.log`). Packaged since 2026-10-24: `orbit-session` starts it when `~/.config/orbit/remote.yaml` (else `/etc/orbit/remote.yaml`, shipped off) says `start: true`, `virtual: true` for `serve --virtual`; left running on a session restart. The Julas VM's line moved there (2026-10-24, its `remote.yaml` says `start: true`; verified at a boot: the server from /usr/bin listening on 7311, the session unlocked).
 - [x] The virtual pointer and keyboard only for orbit-remote-server: the core gives the two globals to a client whose program (`/proc/PID/exe`) is it, other clients do not see them (2026-10-23, nested-tested).
 - [x] Pairing only while the session is unlocked: the server follows orbit-core's `lock` event; a code given while locked is answered `locked` (the page and the station say so), and the code is shown only once the session is unlocked. A remembered station still comes in, to the lock screen (2026-10-23, nested-tested).
-- [ ] The remote greeter: a station reaching a server with no session open (who logs in, from the station).
+- [ ] The remote greeter: a station reaching a server with no session open (who logs in, from the station). Now part of the plan for several sessions on one server.
+- [ ] Several sessions on one server: N stations, N people, each their own session (a headless orbit-core per person, a broker on 7311 with the remote greeter, seatless logind sessions). Today one client at a time. Plan and phases: `docs/PLANO-MULTISESSION.md` (2026-12-03).
 - [x] Input over WebRTC data channels (2026-10-27): the server makes two in the offer, `input` (reliable, in order: keys, buttons with where they were pressed, the wheel, a pad's buttons) and `motion` (unordered, no retransmits: the mouse's moves, the pads' axes); a position comes with its number (`seq`, a count per pointer and pad) and the server drops one older than the last; still for 50 ms, the last position goes again on `input`. The input has its own thread on the server, blocked on its inbox (no 20 ms read tick before it). `ping`/`pong` on `motion` measures the round trip (the station logs it, the page shows the connection's rtt). The WebSocket still takes input until the channels open. Tested nested with a station-like client (gi webrtcbin): 15 of 15 runs open both in 0.25 s, 10 of 10 pings back, 0.4–0.6 ms on loopback; the station and the page themselves not yet.
 - [ ] **Latency at the level of VMware Blast Extreme and Citrix HDX (the user, 2026-10-27): as close to a direct USB cable as can be, on the LAN first and over the internet later, with no lag, delays or blinks.** In order:
   1. Measure before tuning: glass to glass (the clock photographed, above), and per step in the logs (capture → encode → network → decode → screen); the station's rtt log and the page's.
@@ -703,7 +738,14 @@ Pending:
   - Raspberry Pi 4 (2026-10-24): orbit-local-station for arm64 (`build-debs.sh --arm64`, cross-compiled in Docker; the repository publishes orbit and orbit-public for arm64 too), `distro/ltsp/build-station-image-rpi.sh` on the Julas VM: Raspberry Pi OS Lite arm64 (its kernel has the H.264 decoder) in `/srv/ltsp/orbit-station-rpi`, the root over NFS with no initramfs, LTSP's init, cloud-init off, the Pi's boot files at the TFTP root. Not booted yet: the Pi needs the network in its EEPROM's boot order and a cable.
 - [ ] Later: Android and iOS clients (check Slint's iOS support then).
 - [ ] External drive on the client (TV, FireStick, Android, iOS) visible to the session; the user's whole environment possibly living on it.
-- [ ] Goal: replace Sunshine + Moonlight on the Julas VM.
+- [ ] Goal: replace Sunshine + Moonlight (they ran on the Julas VM, gone
+  since 2026-11-15; the latency above now needs the hp or the think as the
+  server).
+- [ ] Orbit Remote Server's own page in Orbit-Settings (the user,
+  2026-12-03): today it is only a row on the Services page. Its settings
+  there, and among them streaming one program instead of the whole session:
+  e.g. only Steam offered to the remote login or a network-booted station,
+  the client seeing and driving that program alone.
 
 ## 10. Open decisions
 
@@ -718,6 +760,9 @@ Pending:
 - [x] What the other file managers have and Files lacked (the user's pick, 2026-11-03): Ctrl+Z (move, rename, copy, trash, new file or folder; `undo.rs`); search in the subfolders, by name or by the text inside (the filter bar's "Subfolders" and "Contents", Ctrl+Shift+F); New document from ~/Templates (or empty); Computer as a page of disk cards with their free space; zoom with Ctrl+wheel or Ctrl+= − 0; the list's columns chosen by right-clicking the headers (permissions, owner, group, folder), and "Sort by" in the menu for every view; Open as administrator (GVfs admin://, polkit). Columns and zoom kept in `files.yaml`. Seen on a virtual output: the list's columns, the zoom, Computer, both searches.
   - [ ] Not tried by hand yet: Ctrl+Z, the menus (templates, sorting, columns, administrator), Ctrl+wheel.
   - Left out on purpose (the user, 2026-11-03): restoring the last session, and the view remembered for each folder.
+- [ ] A new icon: the drawing in today's cannot be made out (the user, 2026-12-03).
+- [ ] A right-click menu on every place of the sidebar, not only the bookmarks (which have up, down, remove): the Trash with "Empty trash", and the basic actions for the others (open in a new tab, properties, unmount for a drive…) (the user, 2026-12-03).
+- [ ] The list's name column keeps a minimum width (the user, 2026-12-03).
 
 ## 13. Orbit-Aigent
 
@@ -768,6 +813,83 @@ Pending:
 - [ ] Speaking the agent's answer while it is still being written (stream-json), for a shorter wait.
 - [x] The diagnostics taken out: the room level every 30 s and `ORBIT_AIGENT_DUMP` (2026-10-24).
 
+### 13a. Voice-native Orbit (plan, 2026-11-23, to discuss)
+
+The goal the user set: the user talks to the system and asks for things,
+instead of keyboard and mouse. A review with Gemini (2026-11-23) picked the
+voice layer as the one thing to lead Orbit's story with. Today the daemon
+sorts a request into conversation (the local voice) or a task (a coding
+agent, `claude -p`, which acts through shell commands): powerful, but slow
+for "open the terminal", and a shell is the widest door there is. The plan
+gives the system its own verbs, so most requests never need a coding agent.
+Related, not merged: the long-term HAL/text-interface vision
+(`.claude/planning.md`, 2026-11-02) — no `docs/HAL.md` without the user's OK.
+
+**The design, in five parts:**
+
+1. **`orbit-mcp`, the system's verbs.** One MCP server over what exists
+   (the core's sway IPC, `orbitctl`, D-Bus: NetworkManager, PipeWire, logind,
+   orbit-notify, MPRIS). Tools, each with a risk level (`read`,
+   `reversible`, `destructive`):
+   windows and workspaces (focus, move, close, layout, area), apps (open an
+   app, a file, an address), files (search, open, move, trash; Files' undo
+   journal behind it), settings (volume, brightness, Wi-Fi, Bluetooth,
+   monitors, wallpaper, do not disturb), notifications (read, dismiss),
+   media (play, pause, next), clipboard, capture (Blink), calculator,
+   Pathfinder's services ("open WhatsApp", "read the unread",
+   `PLANO-PATHFINDER.md`). MCP because every agent speaks it: the same
+   tools serve the local voice and Claude, Codex, Gemini CLI.
+2. **Three tiers, by cost.**
+   - Tier 0, no model: a small grammar for the frequent short commands
+     ("abre o terminal", "volume 30", "área 2", "para"), in under 300 ms.
+   - Tier 1, the local model with tool calling over `orbit-mcp`: one-step
+     desktop actions, private and around a second. Gemma 3 4B was measured
+     for sorting only; a model trained for function calling (Qwen, Gemma's
+     newer ones) to be measured on the user's requests.
+   - Tier 2, the coding agent: many steps, open questions, code, system
+     administration; it gets `orbit-mcp` too, so it stops reaching for the
+     shell to move a window.
+3. **What is on screen, as context.** MCP resources: the focused window and
+   its app, the workspace tree (`get_tree`), the selection, the clipboard,
+   recent files, notifications. Owning the apps is the advantage here: each
+   Orbit app exports its own actions over D-Bus (Files: "the selected
+   files"; Read: "the open PDF, page 12"; Play: "the video playing").
+   Third-party apps later through AT-SPI; a screenshot read by a vision
+   model only as the last resort.
+4. **Safety.** Confirmation by risk level, through what exists (the spoken
+   yes or a click): `read` free, `reversible` announced, `destructive`
+   asked. A plan of several steps said and shown before it runs ("vou fazer
+   três coisas: … posso?"). Text read from the screen, a page or a message
+   is content, never an instruction (prompt injection). Every action in a
+   journal, undone where possible. Deaf while locked (already).
+5. **The conversation.** A caption on screen with what it heard and what it
+   will do (errors are caught there, and trust is built there); questions
+   when a request is ambiguous, with numbered choices ("qual dos dois
+   PDFs?"); a follow-up window of a few seconds without the wake word;
+   dictation into the focused field (`zwp_virtual_keyboard` or text-input);
+   aliases and routines in `aigent.yaml` ("modo trabalho": these apps, this
+   layout); the answer spoken while it is written (above). Keyboard and
+   mouse stay complete: voice first, never voice only (noise, meetings,
+   accessibility).
+
+**Phases:**
+
+- [ ] Phase 1: `orbit-mcp` with ~20 `read` and `reversible` tools over the
+  existing IPC; Tier 0's grammar; Tier 1 with a tool-calling model; the
+  caption. Measured with the harness of the 52 real requests (2026-10-27),
+  grown with desktop requests. Done when 80% of everyday desktop requests
+  are carried out locally in under 1.5 s.
+- [ ] Phase 2: context as resources, questions on ambiguity, dictation,
+  aliases and routines, the follow-up window.
+- [ ] Phase 3: Orbit's own apps export their actions over D-Bus; AT-SPI for
+  the others.
+- [ ] Phase 4: many steps on its own with the plan said first, the journal
+  and undo, `destructive` tools behind confirmation.
+- [ ] Open: which tool-calling model fits the hp's Vega 8 and the 3050; the
+  wake word vs a key held; whether Tier 0 is a grammar or examples for the
+  local model; one daemon or `orbit-mcp` apart (apart lets other agents use
+  it without the voice).
+
 ## 14. Gaps against the common equivalents (survey 2026-11-03)
 
 What the usual counterparts of each module have and Orbit lacks, from a
@@ -791,7 +913,7 @@ Core (sway, niri, KWin), besides phases 2–5 of §4:
 - [x] Video and animated wallpapers (2026-11-04): `wallpaper.video` in core.yaml, played by `orbit-wallpaper` (new crate: a background layer surface per monitor, GStreamer playbin into gtk4paintablesink, GL so VA-API frames stay on the GPU; silent, the sound never decoded; gapless loop; fit as `mode`). The core starts, changes and ends it and tells it `pause`/`play` on its standard input — paused while locked, under fullscreen windows and with the effects off (battery on `auto`); the input closed, it ends, so it never outlives the core; a player that ends by itself is not started again until the config is read. Orbit-Settings: "Show" → "A video". Seen nested: plays on a monitor made after it started, pauses and resumes, ends when taken out, a missing file falls back, an animated GIF plays. Not tried: VA-API decoding on the hp, the cost there.
 - [x] Wallpaper effects drawn from colours, in motion, as GPU shaders (`effects.rs`, `wallpaper.effect`): aurora, ink, facets, fire (red and yellow; blue and white with those colours), water; 2–5 colours, speed, fps (30). Time stops (no frames) with the effects off or on battery (`effects: auto`), under a fullscreen window and while locked. Chosen in Orbit-Settings, "Show" (2026-11-04). Seen nested, two frames apart each. Not measured: the GPU cost on the hp (Vega 8).
 
-Greet: an on-screen keyboard (accessibility). (Biometrics: §3.)
+Greet: the on-screen keyboard over the lock is done (Settings C4, §0). (Biometrics: §3.)
 
 Orbit-Run (rofi, KRunner, Ulauncher): today only commands.
 - [ ] ★ The installed applications (desktop files), fuzzy matched.
@@ -801,7 +923,7 @@ Panel (Waybar, Plasma):
 - [ ] ★ Media (MPRIS): what is playing, play/pause, next — Spotify, the browser, Orbit-Play.
 - [ ] Keep awake (an idle inhibitor, "caffeine").
 - [ ] Updates waiting in apt.
-- [ ] VPN and WireGuard in the network module.
+- [ ] VPN and WireGuard in the network module (§0, Step 10).
 - [ ] Microphone and camera in use.
 
 Dock (Plank, Latte, macOS):
@@ -829,6 +951,7 @@ Orbit-View (Eye of GNOME, gThumb, Gwenview): crop and resize, set as wallpaper, 
 
 Orbit-Pathfinder (Wavebox, Ferdium, Firefox): done 2026-11-08 (d95d5bd) — Ctrl+F, print, history (seen written, mode 600) and bookmarks with the address bar's suggestions, Ctrl+K, reopen the closed tab, downloads list, reader mode (F9), focus mode, split, private window, spelling, translation when `translate:` is set; `webkit://gpu` opens (hardware acceleration seen on: DMABuf renderer, WebGL, accelerated canvas). Always-active services now load one after another after the one shown.
 - [ ] Left out: spaces and tree tabs (another tab model), extensions (WebKitGTK has none), another engine (Gecko cannot be embedded; CEF/Chromium means rewriting the services' layer).
+- [ ] To decide (review 2026-11-23, asked again 2026-12-03): the user finds browsing slow and asks about Firefox's or Chromium's engine. Before a new engine, measure what is ours: the generic EasyList CSS rules injected in every frame and the data on NFS (`.claude/pending.md` #118–#120). And the scope question: a full general browser drains time from what only Orbit has; Pathfinder could stay the services' sidebar (WhatsApp, Outlook…) with general browsing left to Firefox.
 
 Orbit-Blink (Flameshot, Spectacle):
 - [ ] ★ Recording the screen as video.
@@ -839,10 +962,10 @@ Orbit-Calc: currency conversion; the history of calculations shown.
 Orbit-Safe (Seahorse, KeePassXC): SSH and GPG keys; filling passwords into Pathfinder. (QR codes: §8.)
 
 Apps other desktops have and Orbit does not:
-- [ ] ★ Settings: monitors, sound, network, Bluetooth, users, default apps, look and wallpaper — today scattered in YAML files. Planned in full on 2026-11-15: `docs/PLANO-SETTINGS.md`, the track in §0. Started 2026-11-03: `orbit-settings` with the wallpaper (picture from the usual folders or any file, fit, colour; all monitors or one; written to core.yaml and reloaded at once, with a preview of what the core draws) and the monitors.
+- [x] ★ Settings: Orbit-Settings, Phases A–C done 2026-11-15 (`docs/PLANO-SETTINGS.md`, the track in §0; what is left to try is there).
 - [ ] ★ A system monitor: processes, ending one, use per app.
-- [ ] Updates in a window (`apt upgrade`), as everything ships as debs.
-- [ ] Disks (Popsicle only writes images), printers, scanner.
+- [x] Updates in a window: Orbit-Settings' Updates page (B2). Printers and scanners: B4.
+- [ ] Disks: partitioning and formatting (Popsicle only writes images; Settings' Storage page only shows the space).
 
 ## 15. Services in Orbit Linux (planned 2026-11-15)
 
@@ -865,9 +988,10 @@ Reviewed with the user, item by item (2026-11-15):
   that takes only typed, validated commands (apt-get rather than PackageKit,
   revised the same day).
 - [x] One ISO. Its boot menu: *Orbit Live* (the essential, from the medium)
-  and *Install Orbit* (the Live opening `orbit-install` full screen); the
-  debian-installer moves to the advanced options until `orbit-install`
-  covers every layout. *Station* stays the network-booted thin client.
+  and the advanced options, where the debian-installer stays until
+  `orbit-install` covers every layout; no *Install Orbit* entry (revised
+  2026-11-21: `orbit-install` is started from inside the Live, §0 Step 9).
+  *Station* stays the network-booted thin client.
 - [x] `orbit-install` (PLANO-DISTRO §6.6): one screen, in Rust and GTK in the
   Live's orbit-core, Calamares turned down. It detects the disks (type,
   size, contents, an existing `/home`), the network cards (which are

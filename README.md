@@ -12,14 +12,25 @@ It is part of the [JUX](https://github.com/julas23/jux) desktop suite.
 > (DRM/KMS), with several monitors and XWayland for X programs, behind its
 > own login and lock screen (orbit-greet), with switching between users. It
 > hosts the panel, the dock and every application below, all working as
-> alphas, and orbit-aigent, the voice layer for coding agents. Orbit is
-> packaged as `.deb` and served from its own apt repository, the first step
-> of **Orbit Linux**, the Debian-based distribution built around it, whose
-> live ISO already installs it. The remote edition (**orbit-remote-server**
-> with **orbit-local-station**) streams a session to stations booted from
-> the network, PCs and a Raspberry Pi 4. Still to come: Orbit's own
-> installer (orbit-install) and the remote edition's second phase.
-> Configuration and APIs may still change.
+> alphas, and orbit-aigent, the voice layer for coding agents.
+> **Orbit-Settings** covers every setting of a desktop (network, Bluetooth,
+> sound, power, appearance, input, users, printers, updates, boot and
+> snapshots, accessibility, devices, services). Orbit is packaged as `.deb`
+> and served from its own apt repository, the first step of **Orbit
+> Linux**, the Debian-based distribution built around it, whose live ISO
+> already installs it; every install has its own firewall
+> (**orbit-firewall**) and a catalogue of services switched on and off from
+> Settings or `orbitctl services`. The remote edition
+> (**orbit-remote-server** with **orbit-local-station**) streams a session
+> to a browser or to stations booted from the network (PCs and a Raspberry
+> Pi 4 have done it), one client at a time.
+>
+> **Now (December 2026):** Orbit's own installer (**orbit-install**, its
+> root half done), the network services of Orbit Linux, and the remote
+> edition serving several people from one server
+> ([`docs/PLANO-MULTISESSION.md`](docs/PLANO-MULTISESSION.md)). What is
+> open, in order: [`docs/pending.md`](docs/pending.md). Configuration and
+> APIs may still change.
 
 ## The rack
 
@@ -40,7 +51,8 @@ It is part of the [JUX](https://github.com/julas23/jux) desktop suite.
 | **orbit-play** | Video and audio player for practically every format, and Flash movies through Ruffle | **working** |
 | **orbit-pathfinder** | Private web browser on WebKitGTK: a sidebar of services in groups (Wavebox's layout), each in storage of its own, unread counts (Ferdium recipes) and notifications, EasyList/EasyPrivacy blocking, idle services hibernated, tracking parameters stripped, no telemetry | **working** |
 | **orbitctl** | Commands and queries to orbit-core (and sway), as `swaymsg`: `orbitctl workspace number 2`, `orbitctl -t get_tree` | **working** |
-| **orbit-settings** | The wallpaper (a picture, a colour, an animated effect or a video) and the monitors (resolution, refresh rate, scale, rotation) in one window, and the desktop's right-click menu | **working** |
+| **orbit-settings** | Every setting of the desktop in one window with a search: network and Wi-Fi, WireGuard, Bluetooth, sound, power, monitors, wallpaper, appearance, keyboard, mouse, windows, shortcuts, panel and dock, notifications, default apps, users, privacy, lock screen, updates, drives, printers, boot and snapshots, accessibility, devices, services, and a checked YAML editor | **working** |
+| **orbit-firewall**, **orbit-services** | Incoming connections dropped on every install (nftables, the `inet orbit` table only); the catalogue of services, switched on, off and removed through a small root helper under polkit; `orbitctl services` in a terminal | **working** |
 | **orbit-wallpaper** | A video or an animated GIF as the wallpaper of every monitor, decoded on the GPU, paused when it cannot be seen | **working** |
 | **orbit-aigent** | Voice layer for coding agents (Claude Code; Codex CLI, Gemini CLI, OpenCode and Kimi Code to come): a wake word, Whisper (speech-to-text), Piper (text-to-speech), a local voice (Gemma 3 in llama.cpp) for conversation, spoken confirmation of changes; the panel's sphere | **working** |
 | **orbit-clip** | Clipboard history for Wayland and XWayland: text and images, search | **working** |
@@ -49,8 +61,8 @@ It is part of the [JUX](https://github.com/julas23/jux) desktop suite.
 | **orbit-edit** | Text and code editor: several cursors, column selection, indent guides and folding, folder sidebar, session | **working** |
 | **orbit-term** | Terminal with the prompt fixed on top (date, exit code, git status, directory) and Tab completion; each output fills a box that never wraps, the last 50 that worked kept in a list; interactive programs run in a real terminal (VTE) | **working** |
 | **orbit-safe** | The keyring's passwords (Secret Service, in place of Seahorse) and one-time codes (TOTP), opened with what `/etc/pam.d/orbit-safe` asks: the password, a fingerprint, the face, a code | **working** |
-| **orbit-remote-server**, **orbit-local-station** | The remote edition: the session streamed over WebRTC to a browser or a station booted from the network (see [below](#orbit-remote-server-and-orbit-local-station)) | **working** |
-| orbit-install | Orbit Linux's own installer (the live ISO installs through debian-installer today) | planned |
+| **orbit-remote-server**, **orbit-local-station** | The remote edition: the session streamed over WebRTC to a browser or a station booted from the network, one client at a time (see [below](#orbit-remote-server-and-orbit-local-station)) | **working** |
+| orbit-install | Orbit Linux's own installer, started from the Live: its root half (`orbit-install-backend`) and the install steps it shares with debian-installer are done, the screen is next | in progress |
 
 Orbit is its own code. Existing desktops and compositors are studied as
 references; where orbit-core takes code from one (cosmic-comp, niri, anvil,
@@ -99,7 +111,7 @@ version number with its stage: ![Pending](https://img.shields.io/badge/P%20Pendi
 | **orbit-panel** | The panel | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
 | **orbit-dock** | The dock | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
 | **orbit-notify** | Notification server | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-settings** | Wallpaper and monitors, desktop menu | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
+| **orbit-settings** | Every setting of the desktop | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![75%](https://img.shields.io/badge/75%25-a6d96a) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
 | **orbit-wallpaper** | Video wallpaper | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
 | **orbit-common** | Configuration, CSS, backends | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
 | **orbit-app** | Shared startup, icons, theme, i18n | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
@@ -157,16 +169,18 @@ version number with its stage: ![Pending](https://img.shields.io/badge/P%20Pendi
 | --- | --- | :-: | :-: | :-: |
 | **Packages (.deb)** | `distro/build-debs.sh`, metapackages, defaults, fonts, Ruffle | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
 | **apt repository** | aptly on the web server, nightly sync | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **CI** | Builds the debs on Debian 13 (publishing stays at home) | ![60%](https://img.shields.io/badge/60%25-ffffbf) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
+| **Builds** | The debs and the ISO built in Debian 13 containers on a build machine at home (GitHub keeps only the code) | ![60%](https://img.shields.io/badge/60%25-ffffbf) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
+| **orbit-firewall** | nftables, incoming dropped, a file per service | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
+| **orbit-services** | The services' catalogue, its root helper, `orbitctl services` | ![30%](https://img.shields.io/badge/30%25-fdae61) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
 | **orbit-studio** | ArtCraft metapackage | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-install** | The installer | ![0%](https://img.shields.io/badge/0%25-d73027) | ![0%](https://img.shields.io/badge/0%25-d73027) | ![0.0.0 P](https://img.shields.io/badge/0.0.0%20P-ffffff) |
+| **orbit-install** | The installer | ![20%](https://img.shields.io/badge/20%25-f46d43) | ![10%](https://img.shields.io/badge/10%25-d73027) | ![0.0.0 P](https://img.shields.io/badge/0.0.0%20P-ffffff) |
 | **ISO** | Live ISO that installs (debian-installer), systemd-boot + UKIs, btrfs, encrypted /home, Plymouth | ![70%](https://img.shields.io/badge/70%25-d9ef8b) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
 
 ### Remote edition
 
 | Component | What it is | Progress | Functional | Version |
 | --- | --- | :-: | :-: | :-: |
-| **orbit-remote-server** | orbit-core's sharing layer: the session streamed (Rust + Slint) | ![50%](https://img.shields.io/badge/50%25-fee08b) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
+| **orbit-remote-server** | orbit-core's sharing layer: the session streamed (Rust + Slint), one client at a time | ![40%](https://img.shields.io/badge/40%25-fee08b) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
 | **orbit-local-station** | The station: the server's session on a console, booted over the network (LTSP), x86 and Raspberry Pi 4 | ![50%](https://img.shields.io/badge/50%25-fee08b) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
 
 ## Principles
@@ -343,17 +357,33 @@ once, which programs are never kept: `~/.config/orbit/notify.yaml` (see
 
 ## Orbit-Settings and Orbit-Wallpaper
 
-**Orbit-Settings** is one window with two pages, written to `core.yaml` and
-told to the core at once:
+**Orbit-Settings** is every setting of the desktop in one window, covering
+what GNOME, KDE Plasma and XFCE offer (the plan:
+[`docs/PLANO-SETTINGS.md`](docs/PLANO-SETTINGS.md)): its pages in groups
+in a sidebar, with a search on top that finds options as well as pages.
+Changes go where the system keeps them — `core.yaml` and `keys.yaml`
+(the core reloaded at once), GSettings, NetworkManager, BlueZ, PipeWire,
+logind, AccountsService, CUPS, snapper — and what needs root goes through
+small helpers under polkit that take only typed, checked steps.
 
-- **Wallpaper**: a picture, a colour, an animated effect (aurora, ink,
-  facets, fire, water; two to five colours, the speed) or a video.
-- **Monitors**: resolution, refresh rate, scale and rotation, set at once
-  and kept only when confirmed — back by themselves after 15 s otherwise.
-  Where each monitor sits is the panel's `monitors` module's.
+- **Daily use:** network, Wi-Fi and WireGuard tunnels, Bluetooth, sound,
+  power and the battery, monitors (kept only when confirmed, back by
+  themselves after 15 s otherwise), wallpaper (a picture, a colour, an
+  animated effect or a video), appearance, keyboard, mouse and touchpad,
+  windows and areas, shortcuts, panel and dock, notifications, default
+  apps and startup, users and groups, date and time, region and language.
+- **The system:** updates (apt, unattended upgrades), network drives,
+  storage and removable media, printers and scanners, privacy and
+  location, lock screen, boot (systemd-boot's menu, Plymouth's theme,
+  snapper's snapshots and going back to one), services and the firewall.
+- **Advanced:** accessibility (sticky, slow and bounce keys, mouse keys,
+  the magnifier, the screen reader, the on-screen keyboard, colour
+  profiles), devices (Thunderbolt, graphics cards, rotation, firmware), and
+  every YAML of `~/.config/orbit` edited as text, saved only once it reads.
 
-`orbit-settings [wallpaper|monitors]` opens it on that page; a right click
-on the bare wallpaper runs `orbit-settings menu`, a small menu there.
+`orbit-settings PAGE[/SECTION]` opens it on that page (an open one turns to
+it); a right click on a panel module opens its page, and a right click on
+the bare wallpaper runs `orbit-settings menu`, a small menu there.
 
 **Orbit-Wallpaper** plays a video or an animated GIF as the wallpaper of
 every monitor, for `wallpaper.video` in `core.yaml`: silent, looping
@@ -768,12 +798,23 @@ Debian's. The plan (in Portuguese) is in
   it is, the system going to another disk or beside it; the new user takes
   back the folder of the same name with its owner's ids. Disks under 40 GB
   are refused.
-- **orbit-install**, Orbit's own installer in Rust and GTK, is still to
-  come: one screen and an **INSTALL** button, a single partition holding
-  `/` and `/home` cleared of all but `/home`, and "wipe everything" always
-  offered.
-- **Status.** Packages, repository, the greet and the ISO done (it installs
-  alone on a UEFI VM and boots into the locked greet); orbit-install next.
+- **orbit-install**, Orbit's own installer in Rust and GTK, started from
+  inside the Live (no boot entry of its own): one screen that detects the
+  disks, the network and the GPU and proposes the install (a desktop, or a
+  server with its services), a single partition holding `/` and `/home`
+  cleared of all but `/home`, and "wipe everything" always offered. Its
+  root half, `orbit-install-backend`, is done (UEFI: the disk partitioned,
+  the Live copied, the user made), sharing the install steps
+  ([`distro/install/steps.sh`](distro/install/steps.sh)) with
+  debian-installer; the screen, BIOS and a kept `/home` are next.
+- **Security and services.** Every install drops incoming connections
+  (`orbit-firewall`: nftables, its own `inet orbit` table, a file per
+  service); the network, storage and media services are planned as
+  switches on Orbit-Settings' Services page, each a package of its own
+  (`docs/PLANO-DISTRO.md` §12).
+- **Status.** Packages, repository, the greet, the firewall and the ISO
+  done (it installs alone on a UEFI VM and boots into the locked greet);
+  orbit-install's screen next.
 
 ## orbit-remote-server and orbit-local-station
 
@@ -799,10 +840,16 @@ that works only together:
 - **Clients:** in Rust and [Slint](https://slint.dev) — a web page in any
   browser, the station (drawn straight on the screen, no compositor) and,
   much later, Android and iOS. The desktop applications stay GTK4.
-- **Media:** GStreamer with the GPU's encoders (VA-API) over WebRTC, decoded
-  on the client's GPU; sound both ways, the microphone and webcam going up to
-  the server as PipeWire devices. The target is the latency of
-  Sunshine + Moonlight: 20 ms or less on the local network.
+- **Media:** GStreamer with the GPU's encoders (VA-API or NVENC) over
+  WebRTC, decoded on the client's GPU; the sound goes to the client today,
+  the microphone and webcam going up to the server as PipeWire devices are
+  to come. The target is the latency of Sunshine + Moonlight: 20 ms or
+  less on the local network (not measured yet).
+- **Several people on one server** (planned,
+  [`docs/PLANO-MULTISESSION.md`](docs/PLANO-MULTISESSION.md)): today one
+  client at a time uses the server's own session; next, a room of
+  stations, each person logging in from the station to a session of their
+  own (a headless orbit-core each, a broker in front).
 - **Storage:** a USB drive or external disk plugged into the device in hand
   (TV, phone, stick) is seen and used by Orbit; the user's whole environment
   could even live on that disk and travel with them.
@@ -822,9 +869,10 @@ that works only together:
 - **Started with the session** when `~/.config/orbit/remote.yaml` (else
   `/etc/orbit/remote.yaml`) says `start: true`; `virtual: true` for
   `serve --virtual`.
-- **Testing:** a PC and a Raspberry Pi 4 boot from the network and show a
-  VM's session; next, latency under 20 ms measured glass to glass, the
-  microphone, and several monitors.
+- **Testing:** a PC and a Raspberry Pi 4 booted from the network and
+  showed a VM's session (October 2026; that VM is gone, a new station
+  server comes first); next, latency under 20 ms measured glass to glass,
+  the microphone, and several monitors.
 
 ## Configuration
 
@@ -926,7 +974,8 @@ follow the locale.
 | `orbit-protocols` | Orbit's private Wayland protocols (`orbit_greet_v1`) |
 | `orbit-ipc` | The i3/sway IPC protocol: served by orbit-core, spoken by the panel, the applications and orbitctl |
 | `orbitctl` | Commands to the compositor |
-| `orbit-settings` | The wallpaper and monitors window, and the desktop menu |
+| `orbit-settings` | Every setting of the desktop, and the desktop menu |
+| `orbit-services` | The services' catalogue, its root helpers (`orbit-services-helper`, `orbit-accounts-helper`) |
 | `orbit-wallpaper` | The video wallpaper |
 | `orbit-safe` | The passwords and one-time codes |
 | `orbit-aigent` | The voice layer for coding agents |
@@ -934,15 +983,16 @@ follow the locale.
 | `orbit-markdown` | Markdown laid out in a GTK text view, for Orbit-Read |
 | `orbit-remote-server` | The session shared over the network |
 | `orbit-local-station` | The station that shows it |
-| `distro/` | Packaging: `build-debs.sh`, the metapackages, the apt repository's lists and sync, the live ISO (`iso/`), the network-booted stations (`ltsp/`), the release and boot look (`release/`) |
+| `distro/` | Packaging: `build-debs.sh`, the metapackages, the apt repository's lists and sync, the live ISO (`iso/`), the install steps and `orbit-install-backend` (`install/`), the firewall (`firewall/`), the network-booted stations (`ltsp/`), the release and boot look (`release/`) |
 
 The plans (in Portuguese) are in [`docs/`](docs): the panel
 ([`PLANO-PAINEL.md`](docs/PLANO-PAINEL.md)), the compositor
 ([`PLANO-CORE.md`](docs/PLANO-CORE.md)), notifications
 ([`PLANO-NOTIFY.md`](docs/PLANO-NOTIFY.md)), the browser
 ([`PLANO-PATHFINDER.md`](docs/PLANO-PATHFINDER.md)), the distribution
-([`PLANO-DISTRO.md`](docs/PLANO-DISTRO.md)) and the settings
-([`PLANO-SETTINGS.md`](docs/PLANO-SETTINGS.md)). What is done and what is
+([`PLANO-DISTRO.md`](docs/PLANO-DISTRO.md)), the settings
+([`PLANO-SETTINGS.md`](docs/PLANO-SETTINGS.md)) and several sessions on one
+server ([`PLANO-MULTISESSION.md`](docs/PLANO-MULTISESSION.md), in English). What is done and what is
 pending, component by component, is in [`docs/pending.md`](docs/pending.md),
 and the day by day in [`docs/WORKLOG.md`](docs/WORKLOG.md).
 
