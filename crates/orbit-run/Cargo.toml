@@ -25,3 +25,4 @@ gtk.workspace = true
 gtk4-layer-shell.workspace = true
 log.workspace = true
 env_logger.workspace = true
+gio-unix.workspace = true

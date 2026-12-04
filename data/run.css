@@ -50,3 +50,28 @@ window.orbit-run .message {
 window.orbit-run .message.error {
   color: @orbit_warn;
 }
+
+/* The applications matching the word typed (apps.rs). */
+window.orbit-run .apps {
+  margin-top: 10px;
+  background: none;
+}
+
+window.orbit-run .apps row {
+  padding: 5px 15px;
+  border-radius: 15px;
+}
+
+window.orbit-run .apps row:selected {
+  background-color: alpha(@orbit_accent, 0.25);
+  color: @orbit_fg;
+}
+
+window.orbit-run .apps .name {
+  font-size: 15px;
+}
+
+window.orbit-run .apps .detail {
+  font-size: 12px;
+  color: @orbit_muted;
+}
