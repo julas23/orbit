@@ -7,6 +7,13 @@
 //!
 //!   VA-API (AMD, Intel)   vapostproc → vah264enc
 //!   NVENC (NVIDIA)        glupload → glcolorscale → glcolorconvert → nvh264enc
+//!   software (any GPU)    glupload → glcolorscale → glcolorconvert → gldownload → x264enc
+//!
+//! The software one is for a machine whose GPU draws but does not encode
+//! (a server's, a headless core's render node, docs/PLANO-MULTISESSION.md
+//! phase 0): the GPU still scales and turns the picture I420, the CPU only
+//! encodes it, x264 tuned for no latency (no look-ahead, no B-frames, one
+//! slice per thread).
 //!
 //! A picture larger than the client's screen is made smaller on the GPU
 //! to fit it, its proportions kept (`fitted`): a 4K session on an 800×600
@@ -14,8 +21,8 @@
 //! takes no H.264 above 1080p.
 //!
 //! VA-API when its encoder is there (GStreamer's `va` plugin makes it only
-//! for a GPU that encodes), NVENC otherwise; `$ORBIT_REMOTE_ENCODER`
-//! (`va`, `nvenc`) chooses.
+//! for a GPU that encodes), then NVENC, then x264; `$ORBIT_REMOTE_ENCODER`
+//! (`va`, `nvenc`, `x264`) chooses.
 //!
 //! The capture's buffers are taken in turn (`capture::BUFFERS`): one is
 //! drawn into again three frames after it was pushed, 50 ms at 60 fps,
@@ -127,8 +134,11 @@ impl Encoder {
         let chain = match std::env::var("ORBIT_REMOTE_ENCODER").as_deref() {
             Ok("nvenc") => nvenc(kbps, size)?,
             Ok("va") => va(kbps, size)?,
+            Ok("x264") => software(kbps, size)?,
             _ if gst::ElementFactory::find("vah264enc").is_some() => va(kbps, size)?,
-            _ => nvenc(kbps, size).context("no H.264 encoder on the GPU: neither VA-API's nor NVENC")?,
+            _ if gst::ElementFactory::find("nvh264enc").is_some() => nvenc(kbps, size)?,
+            _ => software(kbps, size)
+                .context("no H.264 encoder: neither VA-API's, NVENC nor x264 (gstreamer1.0-plugins-ugly)")?,
         };
         let parse = gst::ElementFactory::make("h264parse")
             .property("config-interval", -1i32)
@@ -307,6 +317,45 @@ fn nvenc(kbps: u32, (width, height): (u32, u32)) -> anyhow::Result<Vec<gst::Elem
     set("zerolatency", "true");
     set("rc-lookahead", "0");
     Ok(vec![upload, scale, convert, filter, encoder])
+}
+
+/// Software: the dmabuf into OpenGL, scaled and turned I420 by shaders,
+/// down to memory, then x264 at its fastest and with no latency; the
+/// stream constrained baseline, as the hardware ones send, so every
+/// decoder (the Raspberry Pi's) takes it.
+fn software(kbps: u32, (width, height): (u32, u32)) -> anyhow::Result<Vec<gst::Element>> {
+    log::info!("remote: encoding in software (x264), {kbps} kbit/s");
+    let upload = gst::ElementFactory::make("glupload")
+        .build()
+        .context("no glupload (gstreamer1.0-gl)")?;
+    let scale = gst::ElementFactory::make("glcolorscale").build()?;
+    let convert = gst::ElementFactory::make("glcolorconvert").build()?;
+    let i420 = gst::Caps::builder("video/x-raw")
+        .features(["memory:GLMemory"])
+        .field("format", "I420")
+        .field("width", width as i32)
+        .field("height", height as i32)
+        .build();
+    let filter = gst::ElementFactory::make("capsfilter")
+        .property("caps", &i420)
+        .build()?;
+    let download = gst::ElementFactory::make("gldownload").build()?;
+    let encoder = gst::ElementFactory::make("x264enc")
+        .property_from_str("tune", "zerolatency")
+        .property_from_str("speed-preset", "ultrafast")
+        .property("bitrate", kbps)
+        .property("key-int-max", KEY_INTERVAL)
+        .property("bframes", 0u32)
+        .property("sliced-threads", true)
+        .build()
+        .context("no x264enc (gstreamer1.0-plugins-ugly)")?;
+    let baseline = gst::Caps::builder("video/x-h264")
+        .field("profile", "constrained-baseline")
+        .build();
+    let profile = gst::ElementFactory::make("capsfilter")
+        .property("caps", &baseline)
+        .build()?;
+    Ok(vec![upload, scale, convert, filter, download, encoder, profile])
 }
 
 impl Drop for Encoder {

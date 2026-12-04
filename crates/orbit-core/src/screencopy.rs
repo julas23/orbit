@@ -385,6 +385,7 @@ impl Orbit {
             Backend::Drm(drm) if !drm.session.is_active() => Err(anyhow::anyhow!("on another console")),
             Backend::Drm(drm) => self.capture_with(&mut drm.renderer, info, target, tracker),
             Backend::Winit(winit) => self.capture_with(winit.backend.renderer(), info, target, tracker),
+            Backend::Headless(h) => self.capture_with(&mut h.renderer, info, target, tracker),
             Backend::None => Err(anyhow::anyhow!("no backend")),
         };
         self.backend = backend;

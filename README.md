@@ -840,8 +840,8 @@ that works only together:
 - **Clients:** in Rust and [Slint](https://slint.dev) — a web page in any
   browser, the station (drawn straight on the screen, no compositor) and,
   much later, Android and iOS. The desktop applications stay GTK4.
-- **Media:** GStreamer with the GPU's encoders (VA-API or NVENC) over
-  WebRTC, decoded on the client's GPU; the sound goes to the client today,
+- **Media:** GStreamer with the GPU's encoders (VA-API or NVENC), or
+  x264 in software where the GPU does not encode, over WebRTC, decoded on the client's GPU; the sound goes to the client today,
   the microphone and webcam going up to the server as PipeWire devices are
   to come. The target is the latency of Sunshine + Moonlight: 20 ms or
   less on the local network (not measured yet).
@@ -849,7 +849,8 @@ that works only together:
   [`docs/PLANO-MULTISESSION.md`](docs/PLANO-MULTISESSION.md)): today one
   client at a time uses the server's own session; next, a room of
   stations, each person logging in from the station to a session of their
-  own (a headless orbit-core each, a broker in front).
+  own (a headless orbit-core each, a broker in front). The headless core
+  (`orbit-core --headless`) runs; the rest is to come.
 - **Storage:** a USB drive or external disk plugged into the device in hand
   (TV, phone, stick) is seen and used by Orbit; the user's whole environment
   could even live on that disk and travel with them.

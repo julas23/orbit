@@ -161,6 +161,7 @@ impl DmabufHandler for Orbit {
         match &mut self.backend {
             Backend::Winit(w) => &mut w.dmabuf_state,
             Backend::Drm(d) => &mut d.dmabuf_state,
+            Backend::Headless(h) => &mut h.dmabuf_state,
             Backend::None => unreachable!("dmabuf requests before a backend"),
         }
     }
@@ -169,6 +170,7 @@ impl DmabufHandler for Orbit {
         let imported = match &mut self.backend {
             Backend::Winit(w) => w.backend.renderer().import_dmabuf(&dmabuf, None).is_ok(),
             Backend::Drm(d) => d.renderer.import_dmabuf(&dmabuf, None).is_ok(),
+            Backend::Headless(h) => h.renderer.import_dmabuf(&dmabuf, None).is_ok(),
             Backend::None => false,
         };
         if imported {

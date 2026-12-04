@@ -119,12 +119,28 @@ encoder, at a lower rate.
 - [ ] **Phase 0, a server again.** The station server that the Julas VM
   was, on the hp, the think or a VM on the Proxmox host; one station
   boots and shows a session; the latency measured glass to glass (§9).
+  *2026-12-03:* the encoder side is ready for a server with no GPU
+  encoder: `orbit-remote-server` falls back to x264 (GL scales and turns
+  the picture I420, `gldownload`, x264 `zerolatency` `ultrafast`,
+  constrained baseline), or `ORBIT_REMOTE_ENCODER=x264`. Measured on the
+  think's Intel UHD 630 render node with the i7: 1920×1080, 22 ms per
+  frame median, 27 ms at 95%. The server itself (PXE, LTSP) still to be
+  set up, by hand, with the user.
 - [ ] **Phase 1, the headless core.** `orbit-core --headless`: the render
   node, virtual outputs only, no seat; started by hand under a seatless
   session (`systemd-run --user` or `machinectl shell`), the remote server
   attached with `--virtual`, a browser using it. Done when a full session
   (panel, dock, an app, sound) is used from a browser with nothing on the
   server's screen.
+  *2026-12-03, the core's half:* `orbit-core --headless[=/dev/dri/renderDN]
+  [--output WxH@R]` runs (`headless.rs`): a GLES renderer on the render
+  node alone (no DRM master, no libinput, no console), dmabuf feedback
+  naming that node, virtual monitors only (`HEADLESS-1` from `--output`,
+  more by `output NAME create`). Tested on the think beside its own
+  session on the other GPU: a GTK client drew (GL), grim copied the
+  picture, and the remote server's capture and x264 encode took it at
+  1080p. Still to do: a seatless session to start it in, the panel and
+  dock under it, sound, the browser end to end.
 - [ ] **Phase 2, the broker and the remote greeter.** `orbit-remote-broker`
   on 7311, the greeter session, PAM, `orbit-login --remote USER` (no
   seat, no VT), the handover to the session's server. Done when two

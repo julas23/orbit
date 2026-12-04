@@ -419,7 +419,8 @@ impl Orbit {
         match &self.backend {
             Backend::Winit(winit) => winit.backend.window().request_redraw(),
             Backend::Drm(_) => crate::udev::schedule(self),
-            Backend::None => {}
+            // Virtual monitors draw at their own timers, into screen copies.
+            Backend::Headless(_) | Backend::None => {}
         }
     }
 
@@ -892,6 +893,8 @@ pub enum Backend {
     Winit(Box<crate::winit::WinitData>),
     /// The screen itself (`udev`).
     Drm(Box<crate::udev::DrmData>),
+    /// No screen: a render node and virtual monitors (`headless`).
+    Headless(Box<crate::headless::HeadlessData>),
 }
 
 /// The keymap the config asks for.

@@ -34,8 +34,8 @@ mod compose;
 mod config;
 mod cursor;
 mod devices;
-mod earth;
 mod direction;
+mod earth;
 mod effects;
 mod eyes;
 mod floating;
@@ -45,6 +45,7 @@ mod gamma;
 mod grab;
 mod greet;
 mod handlers;
+mod headless;
 mod icc;
 mod idle;
 mod input;
@@ -90,6 +91,10 @@ fn main() -> anyhow::Result<()> {
     let mut command: Vec<String> = Vec::new();
     let mut locked = false;
     let mut startup = None;
+    // `--headless[=NODE]`: no screen (`headless.rs`); `--output WxH@R`, its
+    // first virtual monitor.
+    let mut headless: Option<Option<std::path::PathBuf>> = None;
+    let mut first_output: Option<String> = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "-c" | "--config" => {
@@ -100,6 +105,17 @@ fn main() -> anyhow::Result<()> {
             }
             "--" => command = args.by_ref().collect(),
             "--nested" => drm = false,
+            "--headless" => {
+                drm = false;
+                headless = Some(None);
+            }
+            node if node.starts_with("--headless=") => {
+                drm = false;
+                headless = Some(Some(node["--headless=".len()..].into()));
+            }
+            "--output" => {
+                first_output = Some(args.next().ok_or_else(|| anyhow::anyhow!("--output needs WxH@R"))?);
+            }
             "--drm" => drm = true,
             "--locked" => locked = true,
             "--startup" => startup = Some(true),
@@ -118,7 +134,7 @@ fn main() -> anyhow::Result<()> {
             }
             "-h" | "--help" => {
                 println!(
-                    "Usage: orbit-core [-c|--config FILE] [--nested|--drm] [--locked] [--startup] [-- COMMAND…] | --check [FILE]  (default config: {})",
+                    "Usage: orbit-core [-c|--config FILE] [--nested|--drm|--headless[=NODE] [--output WxH@R]] [--locked] [--startup] [-- COMMAND…] | --check [FILE]  (default config: {})",
                     Config::path().display()
                 );
                 return Ok(());
@@ -137,7 +153,16 @@ fn main() -> anyhow::Result<()> {
         state.lock();
     }
     state.read_layouts();
-    if drm {
+    if let Some(node) = headless.clone() {
+        headless::init(&mut event_loop, &mut state, node)?;
+        if let Some(spec) = &first_output {
+            let ((w, h), rate) =
+                headless::parse_output(spec).ok_or_else(|| anyhow::anyhow!("--output: not WxH@R: {spec}"))?;
+            state
+                .create_virtual("HEADLESS-1", (w, h), rate)
+                .map_err(|e| anyhow::anyhow!(e))?;
+        }
+    } else if drm {
         udev::init(&mut event_loop, &mut state)?;
     } else {
         winit::init(&mut event_loop, &mut state)?;
@@ -161,7 +186,7 @@ fn main() -> anyhow::Result<()> {
 
     state.startup = startup.unwrap_or(drm);
     if !state.startup {
-        tracing::info!("nested: the config's startup and login left out (--startup runs them)");
+        tracing::info!("nested or headless: the config's startup and login left out (--startup runs them)");
     }
     for line in state.config.startup.clone().into_iter().filter(|_| state.startup) {
         state.spawn(&line);
