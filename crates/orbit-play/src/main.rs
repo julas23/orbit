@@ -6,11 +6,15 @@
 //! window by GTK. Audio shows the album's cover. The folder is a playlist:
 //! previous and next, and on to the next when one ends. Audio tracks,
 //! subtitles (embedded, the file of the same name beside the video, or one
-//! chosen), speed and frame steps. Everything starts from the beginning.
+//! chosen), speed and frame steps. A long file goes on from where it was
+//! left (`resume`); the player is on the session bus for the panel and the
+//! media keys (`mpris`).
 
 mod engine;
 mod media;
+mod mpris;
 mod player;
+mod resume;
 
 use std::{cell::RefCell, rc::Rc};
 

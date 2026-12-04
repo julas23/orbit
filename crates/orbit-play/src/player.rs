@@ -69,6 +69,12 @@ pub struct Player {
     has_video: Cell<bool>,
     on_controls: Cell<bool>,
     hide: RefCell<Option<glib::SourceId>>,
+    /// What plays, as MPRIS says it (`mpris`), and the bus.
+    track: RefCell<crate::mpris::Track>,
+    mpris: RefCell<Option<crate::mpris::Mpris>>,
+    /// Where the file just loaded was left, to go back to once its length
+    /// is known (`resume`).
+    resume_at: Cell<Option<f64>>,
 }
 
 impl Player {
@@ -307,7 +313,14 @@ impl Player {
             has_video: Cell::new(false),
             on_controls: Cell::new(false),
             hide: RefCell::default(),
+            track: RefCell::default(),
+            mpris: RefCell::default(),
+            resume_at: Cell::new(None),
         });
+        if let Some(conn) = app.dbus_connection() {
+            let served = crate::mpris::Mpris::serve(&conn, &player);
+            player.mpris.replace(served);
+        }
 
         let act = |button: &gtk::Button, f: fn(&Rc<Player>)| {
             let weak = Rc::downgrade(&player);
@@ -356,9 +369,20 @@ impl Player {
             self.flash(path);
             return;
         }
+        self.leave_current();
         let name = file_name(path);
         self.title.set_label(&name);
         self.window.set_title(Some(&name));
+        {
+            let mut track = self.track.borrow_mut();
+            *track = crate::mpris::Track {
+                number: track.number + 1,
+                url: gio::File::for_path(path).uri().to_string(),
+                title: name.clone(),
+                ..Default::default()
+            };
+        }
+        self.resume_at.set(crate::resume::place(path));
         self.has_video.set(false);
         self.time.set_value(0.0);
         self.position.set_label(&clock(0.0));
@@ -372,6 +396,78 @@ impl Player {
         play.set_rate(self.rate());
         play.play();
         self.reveal(true);
+        self.tell(&["Metadata", "PlaybackStatus", "CanGoNext", "CanGoPrevious"]);
+    }
+
+    /// Keeps where the file playing is left (`resume`).
+    fn leave_current(&self) {
+        let (Some(file), Some(at), Some(length)) =
+            (self.current_loaded(), self.engine.play.position(), self.engine.play.duration())
+        else {
+            return;
+        };
+        crate::resume::leave(&file, at.seconds_f64(), length.seconds_f64());
+    }
+
+    /// The file the engine has, as a path (the folder's index may already
+    /// point at the next).
+    fn current_loaded(&self) -> Option<PathBuf> {
+        self.engine.play.uri().and_then(|uri| gio::File::for_uri(&uri).path())
+    }
+
+    /// `properties` changed, for the bus.
+    fn tell(self: &Rc<Self>, properties: &[&str]) {
+        if let Some(mpris) = self.mpris.borrow().as_ref() {
+            mpris.changed(self, properties);
+        }
+    }
+
+    // ---------------------------------------------- what MPRIS asks for
+
+    pub(crate) fn track(&self) -> crate::mpris::Track {
+        self.track.borrow().clone()
+    }
+
+    pub(crate) fn is_playing(&self) -> bool {
+        self.playing.get()
+    }
+
+    pub(crate) fn current_rate(&self) -> f64 {
+        self.rate()
+    }
+
+    pub(crate) fn volume(&self) -> f64 {
+        self.volume.value()
+    }
+
+    pub(crate) fn position_us(&self) -> i64 {
+        self.engine.play.position().map_or(0, |p| (p.nseconds() / 1000) as i64)
+    }
+
+    pub(crate) fn can_step(&self, by: isize) -> bool {
+        let len = self.files.borrow().len() as isize;
+        self.index.get().is_some_and(|i| (0..len).contains(&(i as isize + by)))
+    }
+
+    pub(crate) fn play(&self) {
+        if self.engine.play.uri().is_some() {
+            self.engine.play.play();
+        }
+    }
+
+    pub(crate) fn pause(&self) {
+        self.engine.play.pause();
+    }
+
+    pub(crate) fn seek_to_us(&self, us: i64) {
+        let mut target = gst::ClockTime::from_useconds(us.max(0) as u64);
+        if let Some(length) = self.engine.play.duration() {
+            target = target.min(length);
+        }
+        self.engine.play.seek(target);
+        if let Some(mpris) = self.mpris.borrow().as_ref() {
+            mpris.seeked((target.nseconds() / 1000) as i64);
+        }
     }
 
     fn flash(self: &Rc<Self>, path: &Path) {
@@ -402,7 +498,7 @@ impl Player {
         }
     }
 
-    fn step(self: &Rc<Self>, by: isize) {
+    pub(crate) fn step(self: &Rc<Self>, by: isize) {
         let len = self.files.borrow().len();
         let Some(i) = self.index.get() else { return };
         let next = i as isize + by;
@@ -457,7 +553,7 @@ impl Player {
 
     // ---------------------------------------------------------- playback
 
-    fn toggle(&self) {
+    pub(crate) fn toggle(&self) {
         if self.engine.play.uri().is_none() {
             return;
         }
@@ -478,6 +574,9 @@ impl Player {
         };
         let target = play.duration().map_or(target, |d| target.min(d));
         play.seek(target);
+        if let Some(mpris) = self.mpris.borrow().as_ref() {
+            mpris.seeked((target.nseconds() / 1000) as i64);
+        }
     }
 
     fn frame(&self, forward: bool) {
@@ -732,10 +831,21 @@ impl Player {
                 } else {
                     self.reveal(true);
                 }
+                self.tell(&["PlaybackStatus"]);
             }
             Signal::Duration(seconds) => {
                 self.time.adjustment().set_upper(seconds.max(1.0));
                 self.duration.set_label(&clock(seconds));
+                self.track.borrow_mut().length_us = (seconds * 1e6) as i64;
+                self.tell(&["Metadata"]);
+                // Where it was left, once its length is known.
+                if seconds > 0.0
+                    && let Some(at) = self.resume_at.take()
+                    && at < seconds
+                {
+                    log::info!("play: going on from {}", clock(at));
+                    self.engine.play.seek(gst::ClockTime::from_seconds_f64(at));
+                }
             }
             Signal::Position(seconds) => {
                 self.time.set_value(seconds);
@@ -772,6 +882,7 @@ impl Player {
                 if (self.volume.value() - volume).abs() > 1e-3 {
                     self.volume.set_value(volume);
                 }
+                self.tell(&["Volume"]);
             }
         }
     }
@@ -805,6 +916,15 @@ impl Player {
             self.title.set_label(title);
             self.window.set_title(Some(title));
         }
+        {
+            let mut track = self.track.borrow_mut();
+            if let Some(title) = title.as_ref().filter(|t| !t.trim().is_empty()) {
+                track.title = title.clone();
+            }
+            track.artist = artist.clone();
+            track.album = album.clone();
+        }
+        self.tell(&["Metadata"]);
         if !video {
             self.song
                 .set_label(&title.unwrap_or_else(|| current.as_deref().map(file_name).unwrap_or_default()));
@@ -1000,6 +1120,7 @@ impl Player {
         let weak = Rc::downgrade(self);
         self.window.connect_close_request(move |_| {
             if let Some(p) = weak.upgrade() {
+                p.leave_current();
                 p.engine.play.stop();
             }
             glib::Propagation::Proceed
