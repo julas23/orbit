@@ -235,10 +235,16 @@ impl Local {
         before: &[Turn],
         request: &str,
         language: &str,
+        context: Option<&str>,
         phrase: impl FnMut(String) -> bool,
     ) -> anyhow::Result<(Turn, String)> {
         let turn = asked(request, language);
-        let text = self.talk(before, &turn.text, ANSWER_TOKENS, phrase)?;
+        // The desktop's context with this request only, not kept in the turns.
+        let said = match context {
+            Some(context) => format!("{context}\n\n{}", turn.text),
+            None => turn.text.clone(),
+        };
+        let text = self.talk(before, &said, ANSWER_TOKENS, phrase)?;
         Ok((turn, text))
     }
 
@@ -455,7 +461,7 @@ pub fn try_alone(request: &str) -> i32 {
         println!("route {:?} in {:.2} s", route, start.elapsed().as_secs_f32());
         if let Ok(Route::Talk) = route {
             let start = Instant::now();
-            let answer = local.answer(&[], &request, language, |sentence| {
+            let answer = local.answer(&[], &request, language, None, |sentence| {
                 println!("  {:.2} s  {sentence}", start.elapsed().as_secs_f32());
                 true
             });

@@ -344,6 +344,22 @@ fn menu(root: &gtk::Widget, frame: &Frame, at: (f64, f64)) {
         agents.append_item(&item);
     }
     model.append_section(Some(&tr("aigent-agents")), &agents);
+    // How it answers: auto (by the focused window), programming, conversation.
+    let profiles = gio::Menu::new();
+    let current = if frame.profile.is_empty() { "auto" } else { frame.profile.as_str() };
+    let profile = gio::SimpleAction::new_stateful("profile", Some(glib::VariantTy::STRING), &current.to_variant());
+    profile.connect_change_state(|_, value| {
+        if let Some(name) = value.and_then(|v| v.get::<String>()) {
+            send(&Command::Profile { name });
+        }
+    });
+    group.add_action(&profile);
+    for name in ["auto", "programming", "conversation"] {
+        let item = gio::MenuItem::new(Some(&tr(&format!("aigent-profile-{name}"))), None);
+        item.set_action_and_target_value(Some("aigent.profile"), Some(&name.to_variant()));
+        profiles.append_item(&item);
+    }
+    model.append_section(Some(&tr("aigent-profile")), &profiles);
     if frame.state == State::Confirm {
         let answers = gio::Menu::new();
         for (name, command) in [("yes", Command::Yes), ("no", Command::No)] {

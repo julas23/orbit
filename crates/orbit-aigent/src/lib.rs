@@ -54,6 +54,8 @@ pub struct Frame {
     /// Turned off: the microphone closed, nothing heard or done until it
     /// is turned on again.
     pub off: bool,
+    /// How answers are given: auto, programming or conversation.
+    pub profile: String,
 }
 
 /// A client to the daemon.
@@ -71,6 +73,10 @@ pub enum Command {
     No,
     /// Use another agent from now on.
     Agent {
+        name: String,
+    },
+    /// How answers are given from now on: auto, programming, conversation.
+    Profile {
         name: String,
     },
     /// Listen, think and speak with made-up sound, to see the sphere.

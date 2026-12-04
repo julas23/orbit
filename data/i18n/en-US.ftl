@@ -917,6 +917,10 @@ prompter-mismatch = The passwords do not match
 
 aigent-offline = Orbit-Aigent is not running
 aigent-agents = Agents
+aigent-profile = Answers
+aigent-profile-auto = By the window in front
+aigent-profile-programming = Programming: short and technical
+aigent-profile-conversation = Conversation: explained, confirmed
 aigent-cancel = Cancel
 aigent-yes = Yes
 aigent-no = No

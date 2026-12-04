@@ -3,6 +3,8 @@
 //!   orbit-aigent                 the daemon (started with the session)
 //!   orbit-aigent toggle|listen|cancel|yes|no|demo
 //!   orbit-aigent agent <name>    use another agent from now on
+//!   orbit-aigent profile auto|programming|conversation
+//!                                how answers are given (context.rs)
 //!   orbit-aigent approve         the agent's permission prompt (MCP, stdio)
 //!   orbit-aigent voice <request> the local voice alone, with its times
 //!
@@ -22,6 +24,7 @@
 mod agent;
 mod approve;
 mod config;
+mod context;
 mod mic;
 mod stt;
 mod tts;
@@ -134,6 +137,10 @@ fn client(args: &[String]) -> i32 {
             _ => return usage(),
         },
         [agent, name] if agent == "agent" => Command::Agent { name: name.clone() },
+        [profile, name] if profile == "profile" => match context::Profile::parse(name) {
+            Some(_) => Command::Profile { name: name.clone() },
+            None => return usage(),
+        },
         _ => return usage(),
     };
     match orbit_aigent::send(&command) {
@@ -149,7 +156,9 @@ fn client(args: &[String]) -> i32 {
 }
 
 fn usage() -> i32 {
-    eprintln!("usage: orbit-aigent [toggle|listen|cancel|yes|no|demo|off|on|agent <name>|approve|voice <request>]");
+    eprintln!(
+        "usage: orbit-aigent [toggle|listen|cancel|yes|no|demo|off|on|agent <name>|profile auto|programming|conversation|approve|voice <request>]"
+    );
     2
 }
 
@@ -480,6 +489,8 @@ struct Engine {
     events: mpsc::Sender<Event>,
     agents: Vec<String>,
     agent: String,
+    /// How answers are given (`context::Profile`).
+    profile: context::Profile,
     wake_words: Vec<String>,
     state: State,
     /// When the state was entered.
@@ -592,6 +603,7 @@ impl Engine {
             events,
             agents,
             agent,
+            profile: config.profile,
             wake_words: config.wake.clone(),
             state: State::Idle,
             since: Instant::now(),
@@ -772,12 +784,14 @@ impl Engine {
             return;
         }
         // Off, only the agent chosen.
-        if self.off.load(Ordering::SeqCst) && !matches!(command, Command::Agent { .. }) {
+        if self.off.load(Ordering::SeqCst) && !matches!(command, Command::Agent { .. } | Command::Profile { .. }) {
             log::info!("aigent: off, {command:?} ignored");
             return;
         }
         // Locked, only what stops it.
-        if self.locked != Some(false) && !matches!(command, Command::Cancel | Command::No | Command::Agent { .. }) {
+        if self.locked != Some(false)
+            && !matches!(command, Command::Cancel | Command::No | Command::Agent { .. } | Command::Profile { .. })
+        {
             log::info!("aigent: locked, {command:?} ignored");
             return;
         }
@@ -798,6 +812,14 @@ impl Engine {
                     log::warn!("aigent: no agent {name} (set up: {:?})", self.agents);
                 }
             }
+            Command::Profile { name } => match context::Profile::parse(&name) {
+                Some(profile) => {
+                    log::info!("aigent: profile {profile:?}");
+                    self.profile = profile;
+                    self.dirty = true;
+                }
+                None => log::warn!("aigent: no profile {name}"),
+            },
             Command::Demo => {
                 self.demo = Demo::On;
                 self.enter(State::Listening);
@@ -1149,14 +1171,20 @@ impl Engine {
         };
         let (id, events, current) = (self.request_id, self.events.clone(), self.current.clone());
         let (before, request, language) = (self.talk.clone(), self.request.clone(), self.language.to_owned());
+        let with_context = self.config.context;
         let spawned = std::thread::Builder::new().name("talk".into()).spawn(move || {
+            let context = if with_context {
+                context::Context::take(context::mentions_selection(&request)).describe()
+            } else {
+                None
+            };
             let mut said = false;
             let mut phrase = |text: String| {
                 said = true;
                 current.load(Ordering::SeqCst) == id && events.send(Event::Phrase { id, text, last: false }).is_ok()
             };
             let start = Instant::now();
-            match local.answer(&before, &request, &language, &mut phrase) {
+            match local.answer(&before, &request, &language, context.as_deref(), &mut phrase) {
                 Ok((turn, answer)) => {
                     log::info!(
                         "aigent: the voice said, in {:.1} s: {answer:?}",
@@ -1257,8 +1285,17 @@ impl Engine {
             self.request.clone(),
         );
         let (running, events) = (self.running.clone(), self.events.clone());
+        let (with_context, profile) = (self.config.context, self.profile);
         let spawned = std::thread::Builder::new().name("agent".into()).spawn(move || {
-            let answer = agent::ask(&name, &agent, &request, session.as_deref(), &running);
+            let context = if with_context {
+                context::Context::take(context::mentions_selection(&request))
+            } else {
+                context::Context::default()
+            };
+            let profile = profile.resolve(&context);
+            log::info!("aigent: context {context:?}, profile {profile:?}");
+            let request = context.with(&request);
+            let answer = agent::ask(&name, &agent, &request, session.as_deref(), &running, profile);
             let _ = events.send(Event::Answered { id, answer });
         });
         if let Err(err) = spawned {
@@ -1458,6 +1495,7 @@ impl Engine {
             bands: self.bands.clone(),
             text: self.text.clone(),
             off: self.off.load(Ordering::SeqCst),
+            profile: self.profile.name().to_owned(),
         };
         let mut line = serde_json::to_vec(&frame).expect("a frame serialises");
         line.push(b'\n');

@@ -108,6 +108,7 @@ pub fn ask(
     request: &str,
     session: Option<&str>,
     running: &Running,
+    profile: crate::context::Profile,
 ) -> anyhow::Result<Answer> {
     let kind = agent
         .kind(name)
@@ -116,7 +117,7 @@ pub fn ask(
         .find_program(kind)
         .ok_or_else(|| anyhow::anyhow!("{} is not installed", kind.name()))?;
     match kind {
-        Kind::Claude => claude(&program, agent, request, session, running),
+        Kind::Claude => claude(&program, agent, request, session, running, profile),
         other => anyhow::bail!("{} is not driven yet", other.name()),
     }
 }
@@ -127,8 +128,10 @@ fn claude(
     request: &str,
     session: Option<&str>,
     running: &Running,
+    profile: crate::context::Profile,
 ) -> anyhow::Result<Answer> {
     let me = std::env::current_exe()?;
+    let system = format!("{SPOKEN} {}", profile.instructions());
     let mcp = serde_json::json!({
         "mcpServers": { "orbit_aigent": { "command": me, "args": ["approve"] } }
     });
@@ -137,7 +140,7 @@ fn claude(
         .arg("-p")
         .arg(request)
         .args(["--output-format", "stream-json", "--verbose"])
-        .args(["--append-system-prompt", SPOKEN])
+        .args(["--append-system-prompt", &system])
         .arg("--mcp-config")
         .arg(mcp.to_string())
         .args(["--permission-prompt-tool", "mcp__orbit_aigent__approve"])

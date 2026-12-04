@@ -21,6 +21,10 @@
 //!   pt: pt_BR-faber-medium
 //!   en: en_US-ryan-medium
 //! chime: true              # two short notes when woken: it listens now
+//! context: true            # tell the agent the focused window, the
+//!                          # terminal's directory and, when the request
+//!                          # speaks of it, the selection (context.rs)
+//! profile: auto            # auto, programming or conversation (context.rs)
 //! voice:                   # the local voice (voice.rs): left out, none
 //!   model: gemma-3-4b-it-Q4_K_M   # models/<name>.gguf, or a file's path
 //!   server: llama-server   # llama.cpp's server, on the PATH or a path
@@ -71,6 +75,10 @@ pub struct Config {
     pub chime: bool,
     /// The local voice, when there is one.
     pub voice: Option<Voice>,
+    /// The desktop's context given with each request (`context.rs`).
+    pub context: bool,
+    /// How answers are given, at start (`orbit-aigent profile` changes it).
+    pub profile: crate::context::Profile,
 }
 
 /// The local model that talks (`voice.rs`).
@@ -121,6 +129,8 @@ impl Default for Config {
             voices: Default::default(),
             chime: true,
             voice: None,
+            context: true,
+            profile: Default::default(),
             hints: "Que horas são? Abra o terminal. Quanto espaço livre tem no disco? \
                     What time is it? Open the browser."
                 .into(),

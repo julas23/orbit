@@ -909,6 +909,10 @@ prompter-mismatch = As senhas não conferem
 
 aigent-offline = Orbit-Aigent não está rodando
 aigent-agents = Agentes
+aigent-profile = Respostas
+aigent-profile-auto = Pela janela em foco
+aigent-profile-programming = Programação: curtas e técnicas
+aigent-profile-conversation = Conversa: explicadas, confirmadas
 aigent-cancel = Cancelar
 aigent-yes = Sim
 aigent-no = Não
