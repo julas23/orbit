@@ -561,16 +561,25 @@ with Step 2; the phases then run alongside the steps above.
 - [ ] Phase 5: `orbit-remote-server` (§9, phase 1 working 2026-10-23), Jarvis wallpaper, orbit-aigent integrated with the core, own monitor settings (done in Orbit-Settings, §14); the password app is
   `orbit-safe` (§8).
 - [ ] Multi-GPU (found on the think 2026-11-10): the core opens one DRM device only (`ORBIT_DRM_DEVICE` picks which); a monitor on the other card (the Intel's HDMI) is ignored. Smithay's GpuManager/MultiRenderer, a DrmDevice per card, rendering on one and copying to the other. Worked around on the think with both monitors on the RX. A milestone of its own (review 2026-11-23): it touches buffer allocation (gbm/DMA-BUF) and the render path, so it should not hold anything else back.
-- [ ] Failures kept apart (review 2026-11-23): the panel, the dock or any client crashing must leave the session whole. `orbit-session` starts each once and nobody brings them back (the panel's segfault on 2026-11-11 left the think without one until it was started by hand); a supervisor in `orbit-session` (or user units) that restarts them, with a limit so a crash loop stops.
+- [x] Failures kept apart (review 2026-11-23): the panel, the dock or any client crashing must leave the session whole. Done 2026-12-03 (08f605c): `orbit-supervise NAME COMMAND…` restarts the panel and the dock (started by `orbit-session` under it), gives up with a critical notification after 5 crashes in 5 minutes; untested on a real crash in a session. Was: `orbit-session` starts each once and nobody brings them back (the panel's segfault on 2026-11-11 left the think without one until it was started by hand); a supervisor in `orbit-session` (or user units) that restarts them, with a limit so a crash loop stops.
 - [ ] Edge cases tested on purpose, not only met in daily use (review 2026-11-23: daily use tends to work around a bug instead of isolating it): a monitor unplugged and replugged, a mode change, suspend and resume, the network lost under the remote edition, the local voice's server busy. A short script per case, run before a release.
 
 ## 5. Panel
 
 - [x] Uniform clicks for the old status modules (network, keyboard, battery, notifications): left the quick part, right the full one, the wheel a value (2026-10-22).
-- [ ] Segfault on monitor hotplug (the think, 2026-11-11, in libgobject): the HDMI monitor dropped its signal and came back 7 s later, and the panel died; dock and notify survived. Probably a reference kept to the GdkMonitor or layer-shell window of the output that went away. Handle an output removed and added (drop and recreate its window); the restart above covers what is left.
-- [ ] Workspace 4's colour (the user, 2026-12-03): `orbit_area4` is grey (`#3a3f47`, light `#6b7280`) beside area 1's dark blue (`#1b3358`), and the two are hard to tell apart; area 4 white, in the workspaces module and on the window list's buttons (`.windows .window.area-4`), in `data/palette-dark.css` and `data/palette-light.css`.
-- [ ] Calendar's right-click menu: the time zone, as the clock's menu has (the user, 2026-12-03). The rest of the user's list for the weather, calendar, clock and spectrum modules was checked in the code and exists: a left click on the weather opens the full card that any click closes, a right click refresh, place, interval and icons; the calendar and the clock open the agenda over every window (Google and Outlook through their ICS links, read only), the clock's menu its settings, refresh, zone, world clocks and look; the spectrum's left click the next look, its right click looks, colours, rate and refresh.
+- [ ] Segfault on monitor hotplug (2026-12-03: not reproduced in a headless core — its monitor removed, back 7 s later, the panel moved to the other output and back, alive; the supervisor now restarts it if it dies; still to try with a real HDMI cable on the think) (the think, 2026-11-11, in libgobject): the HDMI monitor dropped its signal and came back 7 s later, and the panel died; dock and notify survived. Probably a reference kept to the GdkMonitor or layer-shell window of the output that went away. Handle an output removed and added (drop and recreate its window); the restart above covers what is left.
+- [x] Workspace 4's colour (done 2026-12-03, ccdddb5) (the user, 2026-12-03): `orbit_area4` is grey (`#3a3f47`, light `#6b7280`) beside area 1's dark blue (`#1b3358`), and the two are hard to tell apart; area 4 white, in the workspaces module and on the window list's buttons (`.windows .window.area-4`), in `data/palette-dark.css` and `data/palette-light.css`.
+- [x] Calendar's right-click menu: the time zone, as the clock's menu has (the user, 2026-12-03; it exists, checked in the code 2026-12-03). The rest of the user's list for the weather, calendar, clock and spectrum modules was checked in the code and exists: a left click on the weather opens the full card that any click closes, a right click refresh, place, interval and icons; the calendar and the clock open the agenda over every window (Google and Outlook through their ICS links, read only), the clock's menu its settings, refresh, zone, world clocks and look; the spectrum's left click the next look, its right click looks, colours, rate and refresh.
 - [ ] The agenda writing back to Google Calendar and Outlook (today read only, from their ICS links): only if wanted; it means OAuth and each one's API.
+
+## 5b. The user's improvement list (2026-12-03)
+
+- [x] The agent knows the desktop: the focused window, the terminal's working directory, the selection when the request speaks of it (77243f3). Not tried by voice.
+- [x] Answer profiles: `auto` (by the focused window), `programming`, `conversation`; `orbit-aigent profile NAME` and the panel's sphere menu (77243f3).
+- [x] The station's link numbers over the video, Ctrl+Alt+I: rtt, frames, bitrate, losses, jitter, the decoder and the server's encode time (a5bcfd2). Not tried on a station.
+- [x] Session modes: presentation (no effects, screen kept on, notifications held) and focus (notifications held), Mod+Alt+P / Mod+Alt+F, the session module's right click (1fa34c8). Not tried in a real session.
+- [x] Quick diagnosis: `orbitctl health [--json]` (08f605c).
+- [ ] A quick switch between the local and the remote session: today each has its own console (Ctrl+Alt+F-keys); the real switch comes with several sessions (`docs/PLANO-MULTISESSION.md`).
 
 ## 5a. Dock
 
@@ -601,7 +610,7 @@ orbit-pathfinder, orbit-wallpaper; the station pair is in §9.
   links were made again at 19:12 that day: find on which machine it
   happened; a binary caught half-written by an upgrade is the likely cause,
   in which case `10-path.sh` could link only complete ELF files.
-- [ ] Orbit-Blink opens tiled and takes space on the desktop (the user,
+- [x] (2026-12-03, ccdddb5: the core floats it at its own size unless a rule of the user's says otherwise) Orbit-Blink opens tiled and takes space on the desktop (the user,
   2026-12-03): it should float by itself, at its own size (an xdg-dialog
   hint or a default `rules:` entry in the core for its app_id).
 
@@ -707,7 +716,7 @@ Pending:
 - [x] The virtual pointer and keyboard only for orbit-remote-server: the core gives the two globals to a client whose program (`/proc/PID/exe`) is it, other clients do not see them (2026-10-23, nested-tested).
 - [x] Pairing only while the session is unlocked: the server follows orbit-core's `lock` event; a code given while locked is answered `locked` (the page and the station say so), and the code is shown only once the session is unlocked. A remembered station still comes in, to the lock screen (2026-10-23, nested-tested).
 - [ ] The remote greeter: a station reaching a server with no session open (who logs in, from the station). Now part of the plan for several sessions on one server.
-- [ ] Several sessions on one server: N stations, N people, each their own session (a headless orbit-core per person, a broker on 7311 with the remote greeter, seatless logind sessions). Today one client at a time. Plan and phases: `docs/PLANO-MULTISESSION.md` (2026-12-03).
+- [ ] Several sessions on one server: N stations, N people, each their own session (a headless orbit-core per person, a broker on 7311 with the remote greeter, seatless logind sessions). Today one client at a time. Plan and phases: `docs/PLANO-MULTISESSION.md` (2026-12-03). Begun 2026-12-03 (c83a966): `orbit-core --headless[=NODE] --output WxH@R` runs with no screen, drawing only into screencopy (phase 0); the server encodes in software with x264 when there is no VA-API or NVENC (phase 1).
 - [x] Input over WebRTC data channels (2026-10-27): the server makes two in the offer, `input` (reliable, in order: keys, buttons with where they were pressed, the wheel, a pad's buttons) and `motion` (unordered, no retransmits: the mouse's moves, the pads' axes); a position comes with its number (`seq`, a count per pointer and pad) and the server drops one older than the last; still for 50 ms, the last position goes again on `input`. The input has its own thread on the server, blocked on its inbox (no 20 ms read tick before it). `ping`/`pong` on `motion` measures the round trip (the station logs it, the page shows the connection's rtt). The WebSocket still takes input until the channels open. Tested nested with a station-like client (gi webrtcbin): 15 of 15 runs open both in 0.25 s, 10 of 10 pings back, 0.4–0.6 ms on loopback; the station and the page themselves not yet.
 - [ ] **Latency at the level of VMware Blast Extreme and Citrix HDX (the user, 2026-10-27): as close to a direct USB cable as can be, on the LAN first and over the internet later, with no lag, delays or blinks.** In order:
   1. Measure before tuning: glass to glass (the clock photographed, above), and per step in the logs (capture → encode → network → decode → screen); the station's rtt log and the page's.
@@ -760,9 +769,9 @@ Pending:
 - [x] What the other file managers have and Files lacked (the user's pick, 2026-11-03): Ctrl+Z (move, rename, copy, trash, new file or folder; `undo.rs`); search in the subfolders, by name or by the text inside (the filter bar's "Subfolders" and "Contents", Ctrl+Shift+F); New document from ~/Templates (or empty); Computer as a page of disk cards with their free space; zoom with Ctrl+wheel or Ctrl+= − 0; the list's columns chosen by right-clicking the headers (permissions, owner, group, folder), and "Sort by" in the menu for every view; Open as administrator (GVfs admin://, polkit). Columns and zoom kept in `files.yaml`. Seen on a virtual output: the list's columns, the zoom, Computer, both searches.
   - [ ] Not tried by hand yet: Ctrl+Z, the menus (templates, sorting, columns, administrator), Ctrl+wheel.
   - Left out on purpose (the user, 2026-11-03): restoring the last session, and the view remembered for each folder.
-- [ ] A new icon: the drawing in today's cannot be made out (the user, 2026-12-03).
-- [ ] A right-click menu on every place of the sidebar, not only the bookmarks (which have up, down, remove): the Trash with "Empty trash", and the basic actions for the others (open in a new tab, properties, unmount for a drive…) (the user, 2026-12-03).
-- [ ] The list's name column keeps a minimum width (the user, 2026-12-03).
+- [x] A new icon: the drawing in today's cannot be made out (the user, 2026-12-03; a plain folder with the orange moon, ccdddb5).
+- [x] (2026-12-03, ccdddb5; not tried by hand) A right-click menu on every place of the sidebar, not only the bookmarks (which have up, down, remove): the Trash with "Empty trash", and the basic actions for the others (open in a new tab, properties, unmount for a drive…) (the user, 2026-12-03).
+- [x] The list's name column keeps a minimum width (the user, 2026-12-03; 24 characters, ccdddb5).
 
 ## 13. Orbit-Aigent
 
@@ -916,18 +925,18 @@ Core (sway, niri, KWin), besides phases 2–5 of §4:
 Greet: the on-screen keyboard over the lock is done (Settings C4, §0). (Biometrics: §3.)
 
 Orbit-Run (rofi, KRunner, Ulauncher): today only commands.
-- [ ] ★ The installed applications (desktop files), fuzzy matched.
+- [x] ★ The installed applications (desktop files), fuzzy matched (2026-12-03, a413150: name, generic name, keywords and executable; accents and case ignored; seen in a headless core).
 - [ ] A calculator in the line (`=2+2`), files, emoji, a web search.
 
 Panel (Waybar, Plasma):
-- [ ] ★ Media (MPRIS): what is playing, play/pause, next — Spotify, the browser, Orbit-Play.
+- [x] ★ Media (MPRIS): what is playing, play/pause, next — Spotify, the browser, Orbit-Play (the buttons existed; 2026-12-03, 17355ec: their tooltips say the title, artist and player).
 - [ ] Keep awake (an idle inhibitor, "caffeine").
 - [ ] Updates waiting in apt.
 - [ ] VPN and WireGuard in the network module (§0, Step 10).
 - [ ] Microphone and camera in use.
 
 Dock (Plank, Latte, macOS):
-- [ ] ★ A mark on launchers whose app is open, and a click that goes to its window instead of opening another.
+- [x] ★ A mark on launchers whose app is open, and a click that goes to its window instead of opening another (2026-12-03, f855218; the next window of the app when it has the focus; not tried by hand).
 - [ ] Hiding by itself; window previews on hover; pinning an app that is open.
 
 Notify (dunst, mako): replying inside the bubble (inline reply), a sound, rules per app (silent, timeout, position).
@@ -938,13 +947,13 @@ Orbit-Edit (VS Code, Kate, gedit): all done 2026-11-08 (b048996) — the file wa
 Orbit-Term (Ghostty, Kitty): saved SSH hosts (Termius), optional.
 
 Orbit-Read (Okular, Evince):
-- [ ] ★ Opening at the page left (today always at the top — check whether that was a choice).
+- [x] ★ Opening at the page left (2026-12-03, aeca48e: PDFs, kept in ~/.local/state/orbit/read/pages.json; seen in a headless core).
 - [ ] Notes and highlights in PDFs; bookmarks.
 - [ ] EPUB, DjVu, CBZ; two pages side by side.
 
 Orbit-Play (mpv, VLC, Celluloid):
-- [ ] ★ MPRIS (media keys and the panel's module need it).
-- [ ] ★ Going on from where it stopped (today from the start — the same check as Read).
+- [x] ★ MPRIS (2026-12-03, 552bc97: `org.mpris.MediaPlayer2.orbitplay`, tested with playerctl).
+- [x] ★ Going on from where it stopped (2026-12-03, 552bc97: files of 5 minutes or more, not from their first or last half minute).
 - [ ] Chapters, a frame captured, an A-B loop; check hardware decoding (VA-API) is used.
 
 Orbit-View (Eye of GNOME, gThumb, Gwenview): crop and resize, set as wallpaper, print.
@@ -954,7 +963,7 @@ Orbit-Pathfinder (Wavebox, Ferdium, Firefox): done 2026-11-08 (d95d5bd) — Ctrl
 - [ ] To decide (review 2026-11-23, asked again 2026-12-03): the user finds browsing slow and asks about Firefox's or Chromium's engine. Before a new engine, measure what is ours: the generic EasyList CSS rules injected in every frame and the data on NFS (`.claude/pending.md` #118–#120). And the scope question: a full general browser drains time from what only Orbit has; Pathfinder could stay the services' sidebar (WhatsApp, Outlook…) with general browsing left to Firefox.
 
 Orbit-Blink (Flameshot, Spectacle):
-- [ ] ★ Recording the screen as video.
+- [x] ★ Recording the screen as video (2026-12-03, 98e7ff4: `orbit-blink record [screen|window|area]`, Mod+Alt+R starts and stops; H.264/MP4, VP8/WebM without an H.264 encoder; no sound yet).
 - [ ] Marks before saving (arrows, text, blur), OCR, a colour picker.
 
 Orbit-Calc: currency conversion; the history of calculations shown.
@@ -963,7 +972,7 @@ Orbit-Safe (Seahorse, KeePassXC): SSH and GPG keys; filling passwords into Pathf
 
 Apps other desktops have and Orbit does not:
 - [x] ★ Settings: Orbit-Settings, Phases A–C done 2026-11-15 (`docs/PLANO-SETTINGS.md`, the track in §0; what is left to try is there).
-- [ ] ★ A system monitor: processes, ending one, use per app.
+- [x] ★ A system monitor: processes, ending one, use per app (2026-12-03, 115db14: Orbit-Monitor, a new package; ending from the window not tried).
 - [x] Updates in a window: Orbit-Settings' Updates page (B2). Printers and scanners: B4.
 - [ ] Disks: partitioning and formatting (Popsicle only writes images; Settings' Storage page only shows the space).
 
