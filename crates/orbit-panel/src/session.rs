@@ -8,6 +8,11 @@
 //! Block form: three buttons side by side, each its own card — one grid
 //! column each (3 × 40 + 2 × 10 = 140 px). Line form: one power button that
 //! opens the three in a popover.
+//!
+//! A right click chooses the session mode (orbit-core's `session_mode`:
+//! normal, presentation, focus); while one other than normal is on, the
+//! module carries its class (`mode-presentation`, `mode-focus`) and says
+//! so in its tooltip.
 
 use std::rc::Rc;
 
@@ -98,6 +103,57 @@ impl Action {
 }
 
 pub fn new(config: &SessionConfig, vertical: bool) -> gtk::Widget {
+    let widget = buttons(config, vertical);
+    session_mode(&widget);
+    widget
+}
+
+/// The session modes, by orbit-core's names, with their labels.
+const MODES: [(&str, &str); 3] = [
+    ("normal", "session-mode-normal"),
+    ("presentation", "session-mode-presentation"),
+    ("focus", "session-mode-focus"),
+];
+
+/// The right-click menu of the modes, and the mode shown on `widget`.
+fn session_mode(widget: &gtk::Widget) {
+    let current = Rc::new(std::cell::RefCell::new(String::from("normal")));
+    {
+        let current = current.clone();
+        crate::settings::on_click(widget, 3, move |anchor, x, y| {
+            let menu = crate::settings::Menu::new();
+            let section = crate::settings::section(&menu, Some(&tr("session-mode")));
+            let choices: Vec<(String, String)> = MODES.iter().map(|(id, label)| ((*id).into(), tr(label))).collect();
+            menu.radio(&section, &choices, &current.borrow(), |mode| {
+                let command = format!("session_mode {mode}");
+                let _ = crate::sway::Connection::open().and_then(|mut c| c.request(crate::sway::RUN_COMMAND, &command));
+            });
+            menu.open(anchor, x, y);
+        });
+    }
+    let weak = widget.downgrade();
+    crate::sway::listen(&["session_mode"], move |body| {
+        let (Some(widget), Some(mode)) = (weak.upgrade(), body["change"].as_str()) else {
+            return;
+        };
+        *current.borrow_mut() = mode.to_string();
+        for (id, _) in MODES {
+            widget.remove_css_class(&format!("mode-{id}"));
+        }
+        if mode == "normal" {
+            widget.set_tooltip_text(None);
+        } else {
+            widget.add_css_class(&format!("mode-{mode}"));
+            let label = MODES
+                .iter()
+                .find(|(id, _)| *id == mode)
+                .map_or(mode.to_string(), |(_, l)| tr(l));
+            widget.set_tooltip_text(Some(&format!("{}: {label}", tr("session-mode"))));
+        }
+    });
+}
+
+fn buttons(config: &SessionConfig, vertical: bool) -> gtk::Widget {
     let config = Rc::new(config.clone());
     let row = gtk::Box::builder()
         .css_classes(["session"])

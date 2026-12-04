@@ -89,6 +89,9 @@ pub struct Daemon {
     senders: RefCell<HashMap<String, Box<dyn FnOnce()>>>,
     save_queued: Cell<bool>,
     keep: RefCell<Vec<Box<dyn std::any::Any>>>,
+    /// Do not disturb as it was before a session mode held notifications
+    /// (`None`: no mode holds them now).
+    held_by_mode: Cell<Option<bool>>,
 }
 
 impl Daemon {
@@ -111,7 +114,9 @@ impl Daemon {
             senders: RefCell::default(),
             save_queued: Cell::new(false),
             keep: RefCell::default(),
+            held_by_mode: Cell::new(None),
         });
+        follow_session_mode(&daemon);
 
         let weak = Rc::downgrade(&daemon);
         let centre = Centre::new(
@@ -503,7 +508,8 @@ impl Daemon {
     pub fn save_now(&self) {
         self.save_queued.set(false);
         note::save(&Saved {
-            dnd: self.dnd.get(),
+            // What the user chose, not what a session mode holds for now.
+            dnd: self.held_by_mode.get().unwrap_or(self.dnd.get()),
             notes: self.notes.borrow().clone(),
         });
     }
@@ -572,4 +578,52 @@ fn handlers(weak: &Weak<Daemon>, id: u32) -> Handlers {
             }
         }),
     }
+}
+
+/// Holds notifications while the core's session mode is `presentation` or
+/// `focus` (core `session_mode.rs`), and puts do not disturb back as it
+/// was when the mode goes back to `normal`. The core sends the mode at
+/// once on subscribing, then each change; under another compositor there
+/// is nothing to follow.
+fn follow_session_mode(daemon: &Rc<Daemon>) {
+    let (tx, rx) = async_channel::unbounded::<String>();
+    let spawned = std::thread::Builder::new().name("session-mode".into()).spawn(move || {
+        let Ok(mut conn) = orbit_ipc::Connection::open() else {
+            return;
+        };
+        if conn.request(orbit_ipc::SUBSCRIBE, r#"["session_mode"]"#).is_err() {
+            return;
+        }
+        while let Ok((_, body)) = conn.receive() {
+            let change = serde_json::from_slice::<serde_json::Value>(&body)
+                .ok()
+                .and_then(|v| v["change"].as_str().map(str::to_string));
+            if let Some(change) = change
+                && tx.send_blocking(change).is_err()
+            {
+                return;
+            }
+        }
+    });
+    if spawned.is_err() {
+        return;
+    }
+    let weak = Rc::downgrade(daemon);
+    glib::spawn_future_local(async move {
+        while let Ok(mode) = rx.recv().await {
+            let Some(d) = weak.upgrade() else { return };
+            let holds = mode == "presentation" || mode == "focus";
+            match (holds, d.held_by_mode.get()) {
+                (true, None) => {
+                    d.held_by_mode.set(Some(d.dnd.get()));
+                    d.set_dnd(true);
+                }
+                (false, Some(before)) => {
+                    d.held_by_mode.set(None);
+                    d.set_dnd(before);
+                }
+                _ => {}
+            }
+        }
+    });
 }

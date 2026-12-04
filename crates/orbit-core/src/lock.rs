@@ -90,8 +90,12 @@ impl Orbit {
     }
 
     /// Whether the effects are on: `effects:`, and on `auto` mains power
-    /// (looked at every 10 s at most).
+    /// (looked at every 10 s at most); never while presenting.
     pub fn effects(&self) -> bool {
+        // Presenting: off, whatever the configuration says.
+        if self.presenting() {
+            return false;
+        }
         match self.config.effects {
             crate::config::Effects::On => true,
             crate::config::Effects::Off => false,

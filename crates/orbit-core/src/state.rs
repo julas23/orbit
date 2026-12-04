@@ -125,6 +125,8 @@ pub struct Orbit {
     pub output_management: crate::output_management::OutputManagement,
     /// On mains power, and when that was looked at (`effects`).
     pub mains: std::cell::Cell<(Option<Instant>, bool)>,
+    /// Normal, presenting or focused (`session_mode.rs`).
+    pub session_mode: crate::session_mode::SessionMode,
     /// The window Mod+drag is moving (`grab`).
     pub dragging: Option<Window>,
     /// Keys a shortcut took: their release is not sent to clients.
@@ -296,6 +298,7 @@ impl Orbit {
             startup: true,
             output_management,
             mains: std::cell::Cell::new((None, true)),
+            session_mode: Default::default(),
             layouts: (Vec::new(), 0),
             lock: crate::lock::Lock::default(),
             screencopy: Default::default(),

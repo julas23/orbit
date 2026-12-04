@@ -72,4 +72,6 @@ pub const DEFAULT: &[(&str, &str)] = &[
     ("Mod+Alt+equal", "zoom in"),
     ("Mod+Alt+minus", "zoom out"),
     ("Mod+Alt+S", "exec orbit-settings screen-reader toggle"),
+    ("Mod+Alt+P", "session_mode toggle presentation"),
+    ("Mod+Alt+F", "session_mode toggle focus"),
 ];

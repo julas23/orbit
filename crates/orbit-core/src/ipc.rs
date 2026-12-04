@@ -180,6 +180,16 @@ fn accept(state: &mut Orbit, stream: UnixStream) {
                     let change = if state.locked() { "locked" } else { "unlocked" };
                     state.ipc_send(id, lock, &serde_json::json!({ "change": change }));
                 }
+                // Likewise the session mode (orbit-notify holds notifications
+                // by it, the panel shows it).
+                if kind == proto::SUBSCRIBE
+                    && let Some(mode) = proto::event_type("session_mode")
+                    && serde_json::from_slice::<Vec<String>>(&payload)
+                        .is_ok_and(|names| names.iter().any(|n| n == "session_mode"))
+                {
+                    let change = state.session_mode.name();
+                    state.ipc_send(id, mode, &serde_json::json!({ "change": change }));
+                }
             }
             Ok(PostAction::Continue)
         },
@@ -229,7 +239,7 @@ impl Orbit {
 
     /// Sends event `name` to the clients that subscribed to it. The body is
     /// built only when someone listens.
-    fn emit(&mut self, name: &str, body: impl FnOnce(&Orbit) -> Value) {
+    pub(crate) fn emit(&mut self, name: &str, body: impl FnOnce(&Orbit) -> Value) {
         let Some(kind) = proto::event_type(name) else { return };
         let ids: Vec<u64> = self
             .ipc

@@ -147,7 +147,8 @@ window.orbit button {
  * turns its label white and bold; an occupied one is semi-bold. Hover: white
  * background, black label. On the grid each button is a block of 2 × 1
  * cells, 70 × 30 px, and the four are 4 × 2 cells: no card around them.
- * Areas past the fourth reuse the fourth colour. */
+ * Areas past the fourth reuse the fourth colour, white: its label stays
+ * black when focused, and its hover is grey. */
 .panel.grid .workspaces.card { border: none; padding: 0; background: none; }
 .workspaces .area {
   font-size: 13px;
@@ -166,6 +167,10 @@ window.orbit button {
 .workspaces .area:hover    { background-color: #ffffff; color: #000000; }
 .workspaces .area.area-4.focused { color: #000000; text-decoration: underline; }
 .workspaces .area.area-4:hover   { background-color: #bfbfbf; }
+
+/* The session module while a session mode is on (session.rs). */
+.session.mode-presentation { box-shadow: inset 0 -2px 0 0 @orbit_today; }
+.session.mode-focus        { box-shadow: inset 0 -2px 0 0 @orbit_accent; }
 
 /* Session: three cards side by side, one grid column each — 3 × 40 + 2 × 10
  * = 140 px — and 30 px tall. The colour names the action; hover fills the

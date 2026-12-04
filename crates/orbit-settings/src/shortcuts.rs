@@ -50,10 +50,14 @@ fn canon(combo: &str, modifier: &str) -> Option<([bool; 4], String)> {
 /// The shortcuts in force, in the defaults' order then the file's:
 /// (combination, command, the default's command if it is one).
 fn in_force(file: &Mapping, modifier: &str) -> Vec<(String, String, Option<String>)> {
-    let mut list: Vec<(String, String, Option<String>)> =
-        DEFAULT.iter().map(|(k, c)| ((*k).to_owned(), (*c).to_owned(), Some((*c).to_owned()))).collect();
+    let mut list: Vec<(String, String, Option<String>)> = DEFAULT
+        .iter()
+        .map(|(k, c)| ((*k).to_owned(), (*c).to_owned(), Some((*c).to_owned())))
+        .collect();
     for (k, v) in file {
-        let (Some(combo), Some(command)) = (k.as_str(), v.as_str()) else { continue };
+        let (Some(combo), Some(command)) = (k.as_str(), v.as_str()) else {
+            continue;
+        };
         let key = canon(combo, modifier);
         match list.iter().position(|(c, _, _)| canon(c, modifier) == key) {
             Some(i) => list[i].1 = command.to_owned(),
@@ -96,6 +100,8 @@ fn describe(command: &str) -> String {
         "snap right" => "settings-keys-do-snap-right",
         "focus next" => "settings-keys-do-focus-next",
         "focus prev" => "settings-keys-do-focus-prev",
+        "session_mode toggle presentation" => "settings-keys-do-presentation",
+        "session_mode toggle focus" => "settings-keys-do-focus-mode",
         _ => "",
     };
     if !id.is_empty() {
@@ -133,7 +139,13 @@ fn shown(combo: &str, modifier: &str) -> String {
 /// for a modifier pressed alone.
 fn combo_of(key: gdk::Key, state: gdk::ModifierType, modifier: &str) -> Option<String> {
     let name = key.to_lower().name()?.to_string();
-    if name.contains("Shift") || name.contains("Control") || name.contains("Alt") || name.contains("Super") || name.contains("Meta") || name == "ISO_Level3_Shift" {
+    if name.contains("Shift")
+        || name.contains("Control")
+        || name.contains("Alt")
+        || name.contains("Super")
+        || name.contains("Meta")
+        || name == "ISO_Level3_Shift"
+    {
         return None;
     }
     let mut parts = Vec::new();
@@ -144,13 +156,21 @@ fn combo_of(key: gdk::Key, state: gdk::ModifierType, modifier: &str) -> Option<S
     ];
     for (mask, id, plain) in held {
         if state.contains(mask) {
-            parts.push(if id == modifier { "Mod".to_owned() } else { plain.to_owned() });
+            parts.push(if id == modifier {
+                "Mod".to_owned()
+            } else {
+                plain.to_owned()
+            });
         }
     }
     if state.contains(gdk::ModifierType::SHIFT_MASK) {
         parts.push("Shift".to_owned());
     }
-    let key = if name.chars().count() == 1 { name.to_uppercase() } else { name };
+    let key = if name.chars().count() == 1 {
+        name.to_uppercase()
+    } else {
+        name
+    };
     parts.push(key);
     Some(parts.join("+"))
 }
@@ -163,10 +183,15 @@ struct Page {
 }
 
 pub fn page(dir: &ConfigDir) -> gtk::Widget {
-    let modifier = core::get(dir, "modifier").and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_else(|| "super".into());
+    let modifier = core::get(dir, "modifier")
+        .and_then(|v| v.as_str().map(str::to_owned))
+        .unwrap_or_else(|| "super".into());
     let page = Rc::new(Page {
         dir: dir.clone(),
-        list: gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(5).build(),
+        list: gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(5)
+            .build(),
         message: crate::message(),
         modifier: RefCell::new(modifier.clone()),
     });
@@ -182,7 +207,9 @@ pub fn page(dir: &ConfigDir) -> gtk::Widget {
     picker.connect_selected_notify({
         let page = page.clone();
         move |p| {
-            let Some((m, _)) = MODIFIERS.get(p.selected() as usize) else { return };
+            let Some((m, _)) = MODIFIERS.get(p.selected() as usize) else {
+                return;
+            };
             *page.modifier.borrow_mut() = (*m).to_owned();
             let result = core::save(&page.dir, "modifier", (*m).into()).and_then(|()| core::command("reload"));
             crate::say(&page.message, &result.err().map(|e| e.to_string()).unwrap_or_default());
@@ -195,7 +222,14 @@ pub fn page(dir: &ConfigDir) -> gtk::Widget {
     body.append(&top);
 
     let card = crate::power_card(&tr("settings-keys"));
-    card.append(&gtk::Label::builder().label(tr("settings-keys-tip")).xalign(0.0).wrap(true).css_classes(["dim"]).build());
+    card.append(
+        &gtk::Label::builder()
+            .label(tr("settings-keys-tip"))
+            .xalign(0.0)
+            .wrap(true)
+            .css_classes(["dim"])
+            .build(),
+    );
     card.append(&page.list);
     let add = gtk::Button::with_label(&tr("settings-keys-add"));
     add.set_halign(gtk::Align::End);
@@ -234,8 +268,15 @@ impl Page {
                 block.insert(combo.clone().into(), command.clone().into());
             }
         }
-        let text = if block.is_empty() { String::new() } else { serde_yaml_ng::to_string(&block).unwrap_or_default() };
-        let result = self.dir.save_app_keys("keys", &keys, &text).and_then(|()| core::command("reload"));
+        let text = if block.is_empty() {
+            String::new()
+        } else {
+            serde_yaml_ng::to_string(&block).unwrap_or_default()
+        };
+        let result = self
+            .dir
+            .save_app_keys("keys", &keys, &text)
+            .and_then(|()| core::command("reload"));
         crate::say(&self.message, &result.err().map(|e| e.to_string()).unwrap_or_default());
     }
 
@@ -244,7 +285,11 @@ impl Page {
     fn file_key(&self, combo: &str) -> Option<String> {
         let m = self.modifier.borrow().clone();
         let key = canon(combo, &m);
-        self.file().keys().filter_map(|k| k.as_str()).find(|k| canon(k, &m) == key).map(str::to_owned)
+        self.file()
+            .keys()
+            .filter_map(|k| k.as_str())
+            .find(|k| canon(k, &m) == key)
+            .map(str::to_owned)
     }
 
     fn is_default(combo: &str, modifier: &str) -> bool {
@@ -259,7 +304,14 @@ impl Page {
         let modifier = self.modifier.borrow().clone();
         for (combo, command, default) in in_force(&self.file(), &modifier) {
             let line = gtk::Box::builder().spacing(10).build();
-            line.append(&gtk::Label::builder().label(describe(&command)).xalign(0.0).hexpand(true).wrap(true).build());
+            line.append(
+                &gtk::Label::builder()
+                    .label(describe(&command))
+                    .xalign(0.0)
+                    .hexpand(true)
+                    .wrap(true)
+                    .build(),
+            );
             // Something to restore: a default's command changed, or a
             // default's command moved to this combination.
             let changed = match &default {
@@ -340,7 +392,13 @@ impl Page {
         match taken {
             Some((_, other, _)) => {
                 let dialog = gtk::AlertDialog::builder()
-                    .message(tr_args("settings-keys-taken", &[("keys", shown(new, &modifier).into()), ("what", describe(&other).into())]))
+                    .message(tr_args(
+                        "settings-keys-taken",
+                        &[
+                            ("keys", shown(new, &modifier).into()),
+                            ("what", describe(&other).into()),
+                        ],
+                    ))
                     .buttons([tr("settings-svc-cancel"), tr("settings-keys-replace")])
                     .cancel_button(0)
                     .default_button(0)
@@ -359,7 +417,11 @@ impl Page {
 
     fn remove(self: &Rc<Self>, combo: &str) {
         let line = self.file_key(combo).unwrap_or(combo.to_owned());
-        let command = if Self::is_default(combo, &self.modifier.borrow()) { Some("none".to_owned()) } else { None };
+        let command = if Self::is_default(combo, &self.modifier.borrow()) {
+            Some("none".to_owned())
+        } else {
+            None
+        };
         self.write(&[(line, command)]);
         self.fill();
     }
@@ -375,7 +437,10 @@ impl Page {
         let file = self.file();
         let command = file
             .iter()
-            .find(|(k, _)| k.as_str().is_some_and(|k| canon(k, &modifier) == canon(combo, &modifier)))
+            .find(|(k, _)| {
+                k.as_str()
+                    .is_some_and(|k| canon(k, &modifier) == canon(combo, &modifier))
+            })
             .and_then(|(_, v)| v.as_str().map(str::to_owned));
         if let Some(command) = command
             && let Some((default_combo, _)) = DEFAULT.iter().find(|(_, c)| *c == command)
@@ -400,8 +465,15 @@ impl Page {
         if let Some(parent) = button.root().and_downcast::<gtk::Window>() {
             window.set_transient_for(Some(&parent));
         }
-        let label = gtk::Label::builder().label(tr("settings-keys-press")).wrap(true).build();
-        let body = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(10).css_classes(["page"]).build();
+        let label = gtk::Label::builder()
+            .label(tr("settings-keys-press"))
+            .wrap(true)
+            .build();
+        let body = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(10)
+            .css_classes(["page"])
+            .build();
         body.append(&label);
         window.set_child(Some(&body));
         let keys = gtk::EventControllerKey::new();
@@ -437,8 +509,15 @@ impl Page {
         }
         let combo: Rc<RefCell<Option<String>>> = Rc::default();
         let pick = gtk::Button::with_label(&tr("settings-keys-choose"));
-        let command = gtk::Entry::builder().placeholder_text(tr("settings-keys-command-tip")).hexpand(true).build();
-        let body = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(10).css_classes(["page"]).build();
+        let command = gtk::Entry::builder()
+            .placeholder_text(tr("settings-keys-command-tip"))
+            .hexpand(true)
+            .build();
+        let body = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(10)
+            .css_classes(["page"])
+            .build();
         body.append(&crate::row(&tr("settings-keys-combination"), &pick));
         body.append(&crate::row(&tr("settings-keys-command"), &command));
         let cancel = gtk::Button::with_label(&tr("settings-svc-cancel"));
@@ -470,13 +549,16 @@ impl Page {
             let page = self.clone();
             let window = window.clone();
             move |_| {
-                let (Some(c), text) = (combo.borrow().clone(), command.text().trim().to_owned()) else { return };
+                let (Some(c), text) = (combo.borrow().clone(), command.text().trim().to_owned()) else {
+                    return;
+                };
                 if text.is_empty() {
                     return;
                 }
                 window.close();
                 // An application's name alone is run.
-                let text = if text.contains(' ') || text.starts_with("exec") || DEFAULT.iter().any(|(_, d)| *d == text) {
+                let text = if text.contains(' ') || text.starts_with("exec") || DEFAULT.iter().any(|(_, d)| *d == text)
+                {
                     text
                 } else {
                     format!("exec {text}")
@@ -502,12 +584,16 @@ mod tests {
 
     #[test]
     fn the_file_over_the_defaults() {
-        let file: Mapping = serde_yaml_ng::from_str("Mod+Return: exec foot\nMod+Shift+Return: exec kitty\nMod+Q: none\n").unwrap();
+        let file: Mapping =
+            serde_yaml_ng::from_str("Mod+Return: exec foot\nMod+Shift+Return: exec kitty\nMod+Q: none\n").unwrap();
         let list = in_force(&file, "super");
         let terminal = list.iter().find(|(c, _, _)| c == "Mod+Return").unwrap();
         assert_eq!(terminal.1, "exec foot");
         assert_eq!(terminal.2.as_deref(), Some("exec $terminal"));
-        assert!(list.iter().any(|(c, cmd, d)| c == "Mod+Shift+Return" && cmd == "exec kitty" && d.is_none()));
+        assert!(
+            list.iter()
+                .any(|(c, cmd, d)| c == "Mod+Shift+Return" && cmd == "exec kitty" && d.is_none())
+        );
         assert!(!list.iter().any(|(c, _, _)| c == "Mod+Q"));
     }
 

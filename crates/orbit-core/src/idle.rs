@@ -71,7 +71,7 @@ impl Orbit {
     fn kept_awake(&mut self) -> bool {
         self.idle.inhibitors.retain(|s| s.is_alive());
         let fullscreen = self.space.outputs().any(|o| self.fullscreen_on(o).is_some());
-        self.idle.bus_inhibited || !self.idle.inhibitors.is_empty() || fullscreen
+        self.idle.bus_inhibited || !self.idle.inhibitors.is_empty() || fullscreen || self.presenting()
     }
 
     /// Seconds with no input before the monitors switch off (`idle_off`);
@@ -194,7 +194,12 @@ impl Orbit {
         };
         self.idle.inhibitors.retain(|s| s.is_alive());
         let fullscreen = self.space.outputs().any(|o| self.fullscreen_on(o).is_some());
-        if self.locked() || self.idle.bus_inhibited || !self.idle.inhibitors.is_empty() || fullscreen {
+        if self.locked()
+            || self.idle.bus_inhibited
+            || !self.idle.inhibitors.is_empty()
+            || fullscreen
+            || self.presenting()
+        {
             self.idle.last_input = Instant::now();
             return TimeoutAction::ToDuration(timeout);
         }

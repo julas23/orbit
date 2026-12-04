@@ -62,6 +62,7 @@ mod scenes;
 mod screencopy;
 mod screensaver;
 mod session_lock;
+mod session_mode;
 mod sleep;
 mod sound;
 mod state;
