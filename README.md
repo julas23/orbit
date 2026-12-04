@@ -56,7 +56,8 @@ It is part of the [JUX](https://github.com/julas23/jux) desktop suite.
 | **orbit-wallpaper** | A video or an animated GIF as the wallpaper of every monitor, decoded on the GPU, paused when it cannot be seen | **working** |
 | **orbit-aigent** | Voice layer for coding agents (Claude Code; Codex CLI, Gemini CLI, OpenCode and Kimi Code to come): a wake word, Whisper (speech-to-text), Piper (text-to-speech), a local voice (Gemma 3 in llama.cpp) for conversation, spoken confirmation of changes; the panel's sphere | **working** |
 | **orbit-clip** | Clipboard history for Wayland and XWayland: text and images, search | **working** |
-| **orbit-blink** | Screen capture: the whole screen, the current window or a selected area | **working** |
+| **orbit-blink** | Screen capture: the whole screen, the current window or a selected area; recording the screen as video (Mod+Alt+R) | **working** |
+| **orbit-monitor** | System monitor: what runs, grouped by application, with its processor and memory use; ending a program | **working** |
 | **orbit-calc** | Calculator: standard, scientific, financial (HP-12C) and IPv4 subnet profiles | **working** |
 | **orbit-edit** | Text and code editor: several cursors, column selection, indent guides and folding, folder sidebar, session | **working** |
 | **orbit-term** | Terminal with the prompt fixed on top (date, exit code, git status, directory) and Tab completion; each output fills a box that never wraps, the last 50 that worked kept in a list; interactive programs run in a real terminal (VTE) | **working** |
@@ -957,7 +958,8 @@ follow the locale.
 | `orbit-dock` | The dock |
 | `orbit-calc` | The calculator |
 | `orbit-clip` | The clipboard history |
-| `orbit-blink` | The screen capture |
+| `orbit-blink` | The screen capture and recording |
+| `orbit-monitor` | The system monitor |
 | `orbit-view` | The image viewer |
 | `orbit-read` | The document reader |
 | `orbit-play` | The media player |

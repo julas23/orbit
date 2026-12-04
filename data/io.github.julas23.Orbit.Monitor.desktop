@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Orbit-Monitor
+GenericName=System Monitor
+GenericName[pt_BR]=Monitor do sistema
+Comment=What runs, by application, and what it uses; ending a program
+Comment[pt_BR]=O que está rodando, por aplicativo, e quanto usa; encerrar um programa
+Exec=orbit-monitor
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Monitor;
+Keywords=processes;tasks;cpu;memory;kill;top;
+Keywords[pt_BR]=processos;tarefas;processador;memória;encerrar;matar;top;

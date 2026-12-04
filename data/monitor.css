@@ -1,0 +1,37 @@
+/* Orbit-Monitor built-in stylesheet. Colours come from the palette
+ * (palette-dark.css / palette-light.css); ~/.config/orbit/style.css goes on
+ * top and can override any of this. Sizes on the 5 px grid. */
+
+window.orbit-monitor {
+  background-color: @orbit_window;
+  color: @orbit_fg;
+}
+window.orbit-monitor .bar {
+  padding: 5px 5px 5px 10px;
+  background-color: mix(@orbit_window, @orbit_fg, 0.1);
+}
+window.orbit-monitor .bar .name { font-weight: bold; }
+window.orbit-monitor .bar .summary { color: @orbit_muted; font-size: 12px; }
+window.orbit-monitor .bar button { min-height: 30px; }
+window.orbit-monitor .bar .end.armed {
+  background: @orbit_alert;
+  color: #ffffff;
+}
+window.orbit-monitor .headings {
+  padding: 0 15px 0 10px;
+  border-bottom: 1px solid alpha(@orbit_fg, 0.1);
+}
+window.orbit-monitor .heading { font-size: 12px; color: @orbit_muted; padding: 5px; }
+window.orbit-monitor .col-cpu { min-width: 70px; }
+window.orbit-monitor .col-memory { min-width: 90px; }
+window.orbit-monitor button.col-cpu,
+window.orbit-monitor button.col-memory { min-width: 80px; }
+window.orbit-monitor .apps { background: transparent; }
+window.orbit-monitor .app { padding: 5px 10px; }
+window.orbit-monitor .app-name { font-weight: bold; }
+window.orbit-monitor .count { color: @orbit_muted; font-size: 11px; }
+window.orbit-monitor .busy { color: @orbit_alert; font-weight: bold; }
+window.orbit-monitor .processes { padding: 0 10px 5px 45px; }
+window.orbit-monitor .process { font-size: 12px; }
+window.orbit-monitor .process .command { font-family: monospace; color: @orbit_muted; }
+window.orbit-monitor .end-process { min-height: 20px; min-width: 20px; padding: 0; }

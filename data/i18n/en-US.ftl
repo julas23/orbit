@@ -1887,3 +1887,21 @@ spectrum-refresh = Start again
 media-previous = Previous
 media-play-pause = Play or pause
 media-next = Next
+
+## System monitor (Orbit-Monitor)
+monitor-title = System monitor
+monitor-search = Search
+monitor-all-users = Every user's processes
+monitor-end = End
+monitor-end-tip = Ends the application chosen (Delete); with Shift, at once
+monitor-end-confirm = End { $name }?
+monitor-end-process = Ends this process
+monitor-name = Application
+monitor-cpu = Processor
+monitor-memory = Memory
+monitor-summary = Processor { $cpu } % · Memory { $used } of { $total }
+monitor-swap = {" "}· Swap { $used }
+monitor-processes = { $count ->
+    [one] one process
+   *[other] { $count } processes
+}
