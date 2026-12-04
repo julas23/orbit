@@ -23,7 +23,7 @@ use crate::{
     entry::{Entry, Location},
     ops::{Jobs, Kind},
     pane::{self, Pane, SortKey, View},
-    places::Places,
+    places::{PlaceAction, Places},
     rename, undo,
 };
 
@@ -236,6 +236,15 @@ impl Window {
                         .start(if copy { Kind::Copy } else { Kind::Move }, paths, Some(to)),
                     None => w.jobs.start(Kind::Trash, paths, None),
                 }
+            }
+        });
+        let weak = Rc::downgrade(&w);
+        places.connect_action(move |action| {
+            let Some(w) = weak.upgrade() else { return };
+            match action {
+                PlaceAction::NewTab(at) => w.new_tab(at),
+                PlaceAction::Properties(at) => crate::properties::show(w.window.upcast_ref(), vec![folder_entry(at)]),
+                PlaceAction::EmptyTrash => w.empty_trash(),
             }
         });
         let weak = Rc::downgrade(&w);
@@ -1129,23 +1138,43 @@ impl Window {
         let pane = self.pane();
         let mut selected = pane.selected();
         if selected.is_empty() {
-            let here = pane.location.borrow().clone();
-            let name = here.name();
-            selected.push(Entry {
-                hidden: name.starts_with('.'),
-                name,
-                location: here,
-                dir: true,
-                link: false,
-                size: 0,
-                modified: 0,
-                mime: "inode/directory".into(),
-                mode: 0,
-                uid: 0,
-                gid: 0,
-            });
+            selected.push(folder_entry(pane.location.borrow().clone()));
         }
         crate::properties::show(self.window.upcast_ref(), selected);
+    }
+
+    /// "Empty the trash", from the trash's menu in the places: asks first,
+    /// then deletes everything in it on a thread.
+    fn empty_trash(self: &Rc<Self>) {
+        let dialog = gtk::AlertDialog::builder()
+            .modal(true)
+            .message(tr("files-trash-empty-question"))
+            .detail(tr("files-delete-detail"))
+            .buttons([tr("files-cancel"), tr("files-trash-empty")])
+            .cancel_button(0)
+            .default_button(0)
+            .build();
+        dialog.choose(Some(&self.window), gio::Cancellable::NONE, move |r| {
+            if r != Ok(1) {
+                return;
+            }
+            std::thread::spawn(|| {
+                let trash = gio::File::for_uri("trash:///");
+                let Ok(children) = trash.enumerate_children(
+                    "standard::name",
+                    gio::FileQueryInfoFlags::NOFOLLOW_SYMLINKS,
+                    gio::Cancellable::NONE,
+                ) else {
+                    return;
+                };
+                for info in children.flatten() {
+                    // A top-level item of the trash goes whole.
+                    if let Err(e) = trash.child(info.name()).delete(gio::Cancellable::NONE) {
+                        log::warn!("empty trash: {e}");
+                    }
+                }
+            });
+        });
     }
 
     /// Ctrl+D: the selected folders to the bookmarks — or, none
@@ -1672,4 +1701,22 @@ fn submenu(label: &str, items: Vec<gtk::Widget>) -> gtk::Widget {
     }
     button.connect_clicked(move |b| orbit_app::popup::open(&popover, b, None));
     button.upcast()
+}
+
+/// A folder as an entry, for its properties.
+fn folder_entry(location: Location) -> Entry {
+    let name = location.name();
+    Entry {
+        hidden: name.starts_with('.'),
+        name,
+        location,
+        dir: true,
+        link: false,
+        size: 0,
+        modified: 0,
+        mime: "inode/directory".into(),
+        mode: 0,
+        uid: 0,
+        gid: 0,
+    }
 }

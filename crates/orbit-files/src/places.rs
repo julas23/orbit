@@ -6,6 +6,11 @@
 //! mounted or not, with eject for those that can be — and "Connect to
 //! server" for SMB, SFTP, FTP or WebDAV shares, which GVfs mounts (asking
 //! for a password when one is needed).
+//!
+//! Every place has a right-click menu: open it, open it in a new tab, its
+//! properties, add it to the bookmarks; and what is its own — "Empty the
+//! trash" on the trash, moving and removing on a bookmark, eject on a
+//! disk.
 
 use std::{
     cell::{Cell, RefCell},
@@ -23,6 +28,17 @@ type Go = Rc<dyn Fn(Location)>;
 /// copied (or else moved).
 type Dropped = Rc<RefCell<Option<Box<dyn Fn((Vec<PathBuf>, Option<PathBuf>, bool))>>>>;
 
+/// What a place's menu asks of the window.
+pub enum PlaceAction {
+    NewTab(Location),
+    Properties(Location),
+    EmptyTrash,
+}
+
+type Act = Rc<RefCell<Option<Box<dyn Fn(PlaceAction)>>>>;
+/// A menu item: its label and what it does.
+type Item = (String, Rc<dyn Fn()>);
+
 pub struct Places {
     pub widget: gtk::ScrolledWindow,
     list: gtk::ListBox,
@@ -32,6 +48,7 @@ pub struct Places {
     /// heading turns it over.
     all_mounts: Cell<bool>,
     on_dropped: Dropped,
+    on_action: Act,
     /// Where the window is: what the + on "Bookmarks" adds.
     here: RefCell<Option<Box<dyn Fn() -> Location>>>,
     /// The bookmarks file, changed by another window or a GTK dialog.
@@ -56,6 +73,7 @@ impl Places {
             go: Rc::new(go),
             all_mounts: Cell::new(all_mounts),
             on_dropped: Rc::default(),
+            on_action: Rc::default(),
             here: RefCell::default(),
             bookmarks_monitor: RefCell::default(),
         });
@@ -145,6 +163,17 @@ impl Places {
         *self.on_dropped.borrow_mut() = Some(Box::new(f));
     }
 
+    /// Called with what a place's menu asks of the window.
+    pub fn connect_action(&self, f: impl Fn(PlaceAction) + 'static) {
+        *self.on_action.borrow_mut() = Some(Box::new(f));
+    }
+
+    fn act(&self, action: PlaceAction) {
+        if let Some(f) = self.on_action.borrow().as_ref() {
+            f(action);
+        }
+    }
+
     /// Files dropped on `row` go into `to` (a local folder) — or, for the
     /// trash, to the trash.
     fn take_drops(&self, row: &gtk::ListBoxRow, to: &Location) {
@@ -208,8 +237,10 @@ impl Places {
         }
         self.header(&tr("files-places"));
         let home = glib::home_dir();
-        self.place("computer", &tr("files-computer"), Location::Computer);
-        self.place("user-home", &tr("files-home"), Location::Path(home.clone()));
+        let row = self.place("computer", &tr("files-computer"), Location::Computer);
+        self.menu(&row, Location::Computer, Vec::new());
+        let row = self.place("user-home", &tr("files-home"), Location::Path(home.clone()));
+        self.menu(&row, Location::Path(home.clone()), Vec::new());
         self.separator();
         use glib::UserDirectory as U;
         for dir in [U::Desktop, U::Documents, U::Downloads, U::Music, U::Pictures, U::Videos] {
@@ -219,11 +250,23 @@ impl Places {
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_default();
-                self.place(icon, &name, Location::Path(path));
+                let row = self.place(icon, &name, Location::Path(path.clone()));
+                self.menu(&row, Location::Path(path), Vec::new());
             }
         }
         self.separator();
-        self.place("user-trash", &tr("files-trash"), Location::Uri("trash:///".into()));
+        let trash = Location::Uri("trash:///".into());
+        let row = self.place("user-trash", &tr("files-trash"), trash.clone());
+        let weak = Rc::downgrade(self);
+        let empty: Item = (
+            tr("files-trash-empty"),
+            Rc::new(move || {
+                if let Some(p) = weak.upgrade() {
+                    p.act(PlaceAction::EmptyTrash);
+                }
+            }),
+        );
+        self.menu(&row, trash, vec![empty]);
 
         // Always there, for its +.
         self.bookmarks_header();
@@ -241,7 +284,8 @@ impl Places {
                 .and_then(|p| entry::special_folder_icon(&p))
                 .unwrap_or("folder");
             let row = self.place(icon, &label, Location::of(&file));
-            self.manage_bookmark(&row, n, lines.len());
+            let extra = self.manage_bookmark(&row, n, lines.len());
+            self.menu(&row, Location::of(&file), extra);
         }
 
         let all = self.all_mounts.get();
@@ -278,6 +322,7 @@ impl Places {
             let root = mount.root();
             let icon = mount.symbolic_icon();
             let row = self.row_with_icon(&icon, &mount.name());
+            let mut extra: Vec<Item> = Vec::new();
             if mount.can_eject() || mount.can_unmount() {
                 let eject = gtk::Button::builder()
                     .icon_name("media-eject-symbolic")
@@ -285,7 +330,7 @@ impl Places {
                     .tooltip_text(tr("files-eject"))
                     .build();
                 let m = mount.clone();
-                eject.connect_clicked(move |_| {
+                let out: Rc<dyn Fn()> = Rc::new(move || {
                     let op = gtk::MountOperation::new(None::<&gtk::Window>);
                     if m.can_eject() {
                         m.eject_with_operation(gio::MountUnmountFlags::NONE, Some(&op), gio::Cancellable::NONE, |r| {
@@ -306,10 +351,14 @@ impl Places {
                         );
                     }
                 });
+                let click = out.clone();
+                eject.connect_clicked(move |_| click());
                 if let Some(content) = row.child().and_downcast::<gtk::Box>() {
                     content.append(&eject);
                 }
+                extra.push((tr("files-eject"), out));
             }
+            self.menu(&row, Location::of(&root), extra);
             self.take_drops(&row, &Location::of(&root));
             let go = self.go.clone();
             self.on_click(&row, move || go(Location::of(&root)));
@@ -447,9 +496,9 @@ impl Places {
         self.list.append(&row);
     }
 
-    /// Bookmark `n` of `count`: dragged onto another to take its place,
-    /// and a right-click menu to move it up or down or remove it.
-    fn manage_bookmark(self: &Rc<Self>, row: &gtk::ListBoxRow, n: usize, count: usize) {
+    /// Bookmark `n` of `count`: dragged onto another to take its place;
+    /// its menu's own items, to move it up or down or remove it.
+    fn manage_bookmark(self: &Rc<Self>, row: &gtk::ListBoxRow, n: usize, count: usize) -> Vec<Item> {
         row.add_css_class("bookmark");
         // Dragging it: its number, which only this program takes.
         let source = gtk::DragSource::builder().actions(gdk::DragAction::MOVE).build();
@@ -472,34 +521,19 @@ impl Places {
         });
         row.add_controller(target);
 
-        let menu = gtk::GestureClick::builder().button(gdk::BUTTON_SECONDARY).build();
-        let weak = Rc::downgrade(self);
-        let r = row.downgrade();
-        menu.connect_pressed(move |_, _, x, y| {
-            let (Some(p), Some(row)) = (weak.upgrade(), r.upgrade()) else {
-                return;
-            };
-            let popover = gtk::Popover::builder().css_classes(["context-menu"]).build();
-            let column = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
-            let mut items: Vec<(&str, Option<usize>)> = Vec::new();
-            if n > 0 {
-                items.push(("files-bookmark-up", Some(n - 1)));
-            }
-            if n + 1 < count {
-                items.push(("files-bookmark-down", Some(n + 1)));
-            }
-            items.push(("files-bookmark-remove", None));
-            for (label, to) in items {
-                let button = gtk::Button::builder()
-                    .child(&gtk::Label::builder().label(tr(label)).xalign(0.0).build())
-                    .css_classes(["flat", "menu-item"])
-                    .build();
-                let weak = Rc::downgrade(&p);
-                let pop = popover.downgrade();
-                button.connect_clicked(move |_| {
-                    if let Some(pop) = pop.upgrade() {
-                        pop.popdown();
-                    }
+        let mut moves: Vec<(&str, Option<usize>)> = Vec::new();
+        if n > 0 {
+            moves.push(("files-bookmark-up", Some(n - 1)));
+        }
+        if n + 1 < count {
+            moves.push(("files-bookmark-down", Some(n + 1)));
+        }
+        moves.push(("files-bookmark-remove", None));
+        moves
+            .into_iter()
+            .map(|(label, to)| {
+                let weak = Rc::downgrade(self);
+                let f: Rc<dyn Fn()> = Rc::new(move || {
                     let Some(p) = weak.upgrade() else { return };
                     let mut lines = read_bookmarks();
                     match to {
@@ -511,12 +545,91 @@ impl Places {
                     }
                     p.save_bookmarks(&lines);
                 });
+                (tr(label), f)
+            })
+            .collect()
+    }
+
+    /// The right-click menu of a place: open, open in a new tab, `extra`
+    /// (what is the place's own), add to the bookmarks (a local folder not
+    /// among them), properties.
+    fn menu(self: &Rc<Self>, row: &gtk::ListBoxRow, to: Location, extra: Vec<Item>) {
+        let gesture = gtk::GestureClick::builder().button(gdk::BUTTON_SECONDARY).build();
+        let weak = Rc::downgrade(self);
+        let r = row.downgrade();
+        let extra = Rc::new(extra);
+        gesture.connect_pressed(move |_, _, x, y| {
+            let (Some(p), Some(row)) = (weak.upgrade(), r.upgrade()) else {
+                return;
+            };
+            let mut items: Vec<Item> = Vec::new();
+            let w = Rc::downgrade(&p);
+            let at = to.clone();
+            items.push((
+                tr("files-open"),
+                Rc::new(move || {
+                    if let Some(p) = w.upgrade() {
+                        (p.go)(at.clone());
+                    }
+                }),
+            ));
+            let w = Rc::downgrade(&p);
+            let at = to.clone();
+            items.push((
+                tr("files-open-tab"),
+                Rc::new(move || {
+                    if let Some(p) = w.upgrade() {
+                        p.act(PlaceAction::NewTab(at.clone()));
+                    }
+                }),
+            ));
+            items.extend(extra.iter().cloned());
+            let file = to.file();
+            let uri = file.uri().to_string();
+            let listed = read_bookmarks().iter().any(|l| split(l).0 == uri);
+            if to.path().is_some() && bookmarkable(&file) && !listed {
+                let w = Rc::downgrade(&p);
+                items.push((
+                    tr("files-bookmark-add"),
+                    Rc::new(move || {
+                        if let Some(p) = w.upgrade() {
+                            p.add_bookmarks(std::slice::from_ref(&file));
+                        }
+                    }),
+                ));
+            }
+            if to.path().is_some() {
+                let w = Rc::downgrade(&p);
+                let at = to.clone();
+                items.push((
+                    tr("files-properties"),
+                    Rc::new(move || {
+                        if let Some(p) = w.upgrade() {
+                            p.act(PlaceAction::Properties(at.clone()));
+                        }
+                    }),
+                ));
+            }
+            let popover = gtk::Popover::builder().css_classes(["context-menu"]).build();
+            let column = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
+            for (label, f) in items {
+                let button = gtk::Button::builder()
+                    .child(&gtk::Label::builder().label(label).xalign(0.0).build())
+                    .css_classes(["flat", "menu-item"])
+                    .build();
+                let pop = popover.downgrade();
+                button.connect_clicked(move |_| {
+                    if let Some(pop) = pop.upgrade() {
+                        pop.popdown();
+                    }
+                    f();
+                });
                 column.append(&button);
             }
             popover.set_child(Some(&column));
             orbit_app::popup::open(&popover, &row, Some((x, y)));
         });
-        row.add_controller(menu);
+        row.add_controller(gesture);
     }
 
     /// A line between groups of places.

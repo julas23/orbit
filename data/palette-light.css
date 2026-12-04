@@ -31,8 +31,8 @@
 @define-color orbit_area1     #1b3358;
 @define-color orbit_area2     #b8790a;
 @define-color orbit_area3     #5c101f;
-@define-color orbit_area4     #3a3f47;
+@define-color orbit_area4     #ffffff;   /* white (grey was taken for area 1's blue) */
 @define-color orbit_area1_light #3d6db0;
 @define-color orbit_area2_light #c4850f;
 @define-color orbit_area3_light #92273d;
-@define-color orbit_area4_light #6b7280;
+@define-color orbit_area4_light #9ca3af;

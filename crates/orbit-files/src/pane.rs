@@ -1723,6 +1723,9 @@ fn remember_position(widget: &impl IsA<gtk::Widget>, item: &gtk::ListItem) {
 
 // ------------------------------------------------------------ the views
 
+/// The least the name column shows of a name, in characters.
+const NAME_MIN_CHARS: i32 = 24;
+
 /// An icon and a name, a row of a list.
 fn row_factory() -> gtk::SignalListItemFactory {
     let factory = gtk::SignalListItemFactory::new();
@@ -1730,10 +1733,13 @@ fn row_factory() -> gtk::SignalListItemFactory {
         let item = item.downcast_ref::<gtk::ListItem>().expect("a list item");
         let row = gtk::Box::builder().spacing(10).css_classes(["entry-row"]).build();
         row.append(&gtk::Image::builder().css_classes(["entry-icon"]).build());
+        // Never narrower than this many characters, however the window or
+        // the other columns squeeze it (the user, 2026-12-03).
         row.append(
             &gtk::Label::builder()
                 .xalign(0.0)
                 .ellipsize(gtk::pango::EllipsizeMode::Middle)
+                .width_chars(NAME_MIN_CHARS)
                 .build(),
         );
         item.set_child(Some(&row));

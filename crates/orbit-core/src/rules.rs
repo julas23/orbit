@@ -48,12 +48,17 @@ impl Rule {
 /// Set on a window once its rules were looked at.
 struct Ruled;
 
+/// Orbit's own small windows that float at their own size from the start,
+/// unless a rule of the user's says otherwise: a tool window, not a place
+/// to work in (the user, 2026-12-03: Blink took a tile).
+const FLOAT_AT_OWN_SIZE: &[&str] = &["io.github.julas23.Orbit.Blink"];
+
 impl Orbit {
     /// Applies the first rule matching `window`, once it has a name — its
     /// app_id, which GTK gives after the title; at its first frame
     /// (`settled`) with whatever it has. True if it was looked at now.
     pub fn apply_rules(&mut self, window: &Window, settled: bool) -> bool {
-        if window.user_data().get::<Ruled>().is_some() || self.config.rules.is_empty() {
+        if window.user_data().get::<Ruled>().is_some() {
             return false;
         }
         let (title, app_id) = crate::protocols::names(window);
@@ -62,6 +67,11 @@ impl Orbit {
         }
         window.user_data().insert_if_missing(|| Ruled);
         let Some(rule) = self.config.rules.iter().find(|r| r.matches(&app_id, &title)).cloned() else {
+            if FLOAT_AT_OWN_SIZE.contains(&app_id.as_str()) && !crate::floating::is_floating(window) {
+                crate::floating::mark_floating(window, None);
+                self.arrange();
+                self.window_event("floating", window);
+            }
             return true;
         };
         tracing::info!("rule for {app_id} ({title})");

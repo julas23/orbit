@@ -1,24 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <!-- Orbit-Files: a folder in Orbit's blues, its front carrying the mark's
-       orbit and moon. Bold shapes and few of them, so it reads at 16 px. -->
+  <!-- Orbit-Files: a plain folder, so it reads as one at 16 px (the user,
+       2026-12-03: the orbit drawn on the old one's front could not be made
+       out). A big tab, sheets of paper showing, a front lighter than the
+       back, and Orbit's moon as one orange dot on the front's corner. -->
   <defs>
     <linearGradient id="back" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#3a6f9e"/>
-      <stop offset="1" stop-color="#2b5579"/>
+      <stop offset="0" stop-color="#2f6aa3"/>
+      <stop offset="1" stop-color="#22507d"/>
     </linearGradient>
     <linearGradient id="front" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#7fb6ea"/>
-      <stop offset="1" stop-color="#4682b4"/>
+      <stop offset="0" stop-color="#8ec7f7"/>
+      <stop offset="1" stop-color="#4d90d1"/>
     </linearGradient>
   </defs>
-  <!-- The back, with its tab. -->
-  <path d="M10 28a8 8 0 0 1 8-8h30l10 10h52a8 8 0 0 1 8 8v66a8 8 0 0 1-8 8H18a8 8 0 0 1-8-8z" fill="url(#back)"/>
-  <!-- A sheet of paper peeking out. -->
-  <rect x="22" y="34" width="84" height="40" rx="4" fill="#eceff4"/>
-  <!-- The front. -->
-  <path d="M10 50a8 8 0 0 1 8-8h92a8 8 0 0 1 8 8v54a8 8 0 0 1-8 8H18a8 8 0 0 1-8-8z" fill="url(#front)"/>
-  <!-- The orbit and the moon. -->
-  <circle cx="64" cy="78" r="16" fill="none" stroke="#ffffff" stroke-width="6"/>
-  <circle cx="64" cy="78" r="6" fill="#1b1f27"/>
-  <circle cx="76" cy="66.5" r="6.5" fill="#ff9500" stroke="#4f8cc0" stroke-width="2"/>
+  <!-- The back, with a tall tab. -->
+  <path d="M8 26a10 10 0 0 1 10-10h32a8 8 0 0 1 6 2.7l8 9.3h46a10 10 0 0 1 10 10v62a10 10 0 0 1-10 10H18a10 10 0 0 1-10-10z" fill="url(#back)"/>
+  <!-- Two sheets of paper. -->
+  <rect x="20" y="34" width="80" height="50" rx="4" fill="#cfd8e3" transform="rotate(-4 60 59)"/>
+  <rect x="26" y="36" width="80" height="50" rx="4" fill="#ffffff"/>
+  <!-- The front, a little lower than the paper's top. -->
+  <path d="M8 56a10 10 0 0 1 10-10h92a10 10 0 0 1 10 10v44a10 10 0 0 1-10 10H18a10 10 0 0 1-10-10z" fill="url(#front)"/>
+  <!-- A light edge along the front's top. -->
+  <path d="M18 49h92a7 7 0 0 1 7 7" fill="none" stroke="#d4ebff" stroke-width="3" stroke-linecap="round"/>
+  <!-- Orbit's moon. -->
+  <circle cx="100" cy="92" r="9" fill="#ff9500"/>
 </svg>

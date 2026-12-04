@@ -164,6 +164,8 @@ window.orbit button {
 .workspaces .area.occupied { font-weight: 600; }
 .workspaces .area.focused  { font-weight: bold; color: #ffffff; }
 .workspaces .area:hover    { background-color: #ffffff; color: #000000; }
+.workspaces .area.area-4.focused { color: #000000; text-decoration: underline; }
+.workspaces .area.area-4:hover   { background-color: #bfbfbf; }
 
 /* Session: three cards side by side, one grid column each — 3 × 40 + 2 × 10
  * = 140 px — and 30 px tall. The colour names the action; hover fills the
