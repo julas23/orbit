@@ -16,11 +16,14 @@ use crate::image::Image;
 
 const SHOWN_FOR: Duration = Duration::from_secs(8);
 
-/// Shows the card for the capture saved at `path`, whose bytes are `png`.
-pub fn saved(app: &gtk::Application, monitor: Option<&gdk::Monitor>, image: &Image, path: PathBuf, png: Vec<u8>) {
+/// Shows the card for the capture saved at `path`, whose bytes are `png`;
+/// for a video (no `png`), `image` is its first frame and nothing is on
+/// the clipboard.
+pub fn saved(app: &gtk::Application, monitor: Option<&gdk::Monitor>, image: &Image, path: PathBuf, png: Option<Vec<u8>>) {
+    let video = png.is_none();
     let window = new_window(app, monitor);
     let title = gtk::Label::builder()
-        .label(tr("blink-saved"))
+        .label(tr(if video { "blink-recorded" } else { "blink-saved" }))
         .xalign(0.0)
         .hexpand(true)
         .css_classes(["title"])
@@ -51,7 +54,7 @@ pub fn saved(app: &gtk::Application, monitor: Option<&gdk::Monitor>, image: &Ima
         .build();
     let place = gtk::Label::builder()
         .label(tr_args(
-            "blink-saved-in",
+            if video { "blink-recorded-in" } else { "blink-saved-in" },
             &[("size", text(format!("{} × {}", image.width, image.height)))],
         ))
         .xalign(0.0)
@@ -61,7 +64,9 @@ pub fn saved(app: &gtk::Application, monitor: Option<&gdk::Monitor>, image: &Ima
     let copy = gtk::Button::with_label(&tr("blink-copy"));
     let save_as = gtk::Button::with_label(&tr("blink-save-as"));
     let buttons = gtk::Box::builder().spacing(5).homogeneous(true).build();
-    buttons.append(&copy);
+    if !video {
+        buttons.append(&copy);
+    }
     buttons.append(&save_as);
 
     let card = gtk::Box::builder()
@@ -85,6 +90,7 @@ pub fn saved(app: &gtk::Application, monitor: Option<&gdk::Monitor>, image: &Ima
     {
         // Back on the clipboard, in case something else was copied since.
         let app = app.clone();
+        let png = png.unwrap_or_default();
         copy.connect_clicked(move |button| match crate::copy(&app, png.clone()) {
             Ok(()) => button.set_label(&tr("blink-copied")),
             Err(err) => log::warn!("copying: {err:#}"),

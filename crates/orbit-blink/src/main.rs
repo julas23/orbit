@@ -3,6 +3,7 @@
 //!
 //! ```text
 //! orbit-blink screen|window|area [--delay SECONDS] [--cursor]
+//! orbit-blink record [screen|window|area]   # a video; again to stop (`record`)
 //! orbit-blink                        # the options window
 //! ```
 //!
@@ -17,6 +18,7 @@ mod card;
 mod clipboard;
 mod image;
 mod options;
+mod record;
 
 use std::{cell::RefCell, path::PathBuf, rc::Rc, time::Duration};
 
@@ -41,6 +43,8 @@ pub struct Request {
     pub mode: Mode,
     pub delay: Duration,
     pub cursor: bool,
+    /// A video instead of a picture (`record`).
+    pub record: bool,
 }
 
 struct Args {
@@ -54,8 +58,10 @@ fn parse_args() -> anyhow::Result<Args> {
     let mut mode = None;
     let mut delay = Duration::ZERO;
     let mut cursor = false;
+    let mut record = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            "record" => record = true,
             "screen" => mode = Some(Mode::Screen),
             "window" => mode = Some(Mode::Window),
             "area" => mode = Some(Mode::Area),
@@ -73,9 +79,10 @@ fn parse_args() -> anyhow::Result<Args> {
             }
             "-h" | "--help" => {
                 println!(
-                    "Usage: orbit-blink [screen|window|area] [--delay SECONDS] [--cursor] \
+                    "Usage: orbit-blink [record] [screen|window|area] [--delay SECONDS] [--cursor] \
                      [-c|--config DIR]\n\
-                     Without a mode, opens the options window."
+                     Without a mode, opens the options window. `record` records a video \
+                     (the focused screen without a mode); the same command again stops it."
                 );
                 std::process::exit(0);
             }
@@ -84,7 +91,16 @@ fn parse_args() -> anyhow::Result<Args> {
     }
     Ok(Args {
         config: config.unwrap_or_else(ConfigDir::default_path),
-        request: mode.map(|mode| Request { mode, delay, cursor }),
+        request: match (mode, record) {
+            (None, true) => Some(Mode::Screen),
+            (mode, _) => mode,
+        }
+        .map(|mode| Request {
+            mode,
+            delay,
+            cursor,
+            record,
+        }),
     })
 }
 
@@ -97,6 +113,10 @@ fn main() -> glib::ExitCode {
             return glib::ExitCode::FAILURE;
         }
     };
+    // A recording running: this run stops it.
+    if args.request.as_ref().is_some_and(|r| r.record) && record::stop_running() {
+        return glib::ExitCode::SUCCESS;
+    }
     // Every capture its own process: one may still be serving the clipboard
     // when the next key is pressed.
     let app = gtk::Application::builder()
@@ -132,6 +152,9 @@ pub fn start(app: &gtk::Application, request: Request) {
             Err(err) => return fail(&app, &format!("{err:#}")),
         };
         let focused = screens.iter().position(|s| s.focused).unwrap_or(0);
+        if request.record {
+            return start_recording(&app, &screens, focused, request);
+        }
         match request.mode {
             Mode::Screen => {
                 let image = screens[focused].image.clone();
@@ -155,6 +178,57 @@ pub fn start(app: &gtk::Application, request: Request) {
             }
         }
     });
+}
+
+/// Starts a recording of what `request` names; the card when it ends.
+fn start_recording(app: &gtk::Application, screens: &Rc<Vec<Screen>>, focused: usize, request: Request) {
+    let begin = {
+        let app = app.clone();
+        let screens = screens.clone();
+        move |screen: usize, rect: Option<image::Rect>| {
+            let s = &screens[screen];
+            let physical = rect.map(|r| record::physical(r, s.logical, s.scale()));
+            let monitor = focused_monitor(&screens);
+            let hold = app.hold();
+            let app = app.clone();
+            record::start(s.name.clone(), physical, request.cursor, file_path, move |result| {
+                let _hold = hold;
+                match result {
+                    Ok((path, first)) => card::saved(&app, monitor.as_ref(), &first, path, None),
+                    Err(err) => card::failed(&app, monitor.as_ref(), &format!("{err:#}")),
+                }
+            });
+        }
+    };
+    // The screen a place is on: the one it overlaps most.
+    let on = {
+        let screens = screens.clone();
+        move |rect: image::Rect| {
+            screens
+                .iter()
+                .enumerate()
+                .filter_map(|(i, s)| rect.intersect(s.logical).map(|p| (p.width * p.height, i)))
+                .max()
+                .map(|(_, i)| i)
+        }
+    };
+    match request.mode {
+        Mode::Screen => begin(focused, None),
+        Mode::Window => match capture::focused_window().and_then(|w| on(w).map(|i| (i, w))) {
+            Some((i, w)) => begin(i, Some(w)),
+            None => fail(app, &tr("blink-no-window")),
+        },
+        Mode::Area => {
+            let windows = capture::windows();
+            let hold = app.hold();
+            area::choose(app, screens.clone(), windows, move |rect| {
+                let _hold = hold;
+                if let Some((i, r)) = rect.and_then(|r| on(r).map(|i| (i, r))) {
+                    begin(i, Some(r));
+                }
+            });
+        }
+    }
 }
 
 /// `rect` (global logical pixels) from the screen it overlaps most.
@@ -183,7 +257,7 @@ fn finish(app: &gtk::Application, screens: &[Screen], image: Image) {
     let monitor = focused_monitor(screens);
     let result = (|| -> anyhow::Result<(PathBuf, Vec<u8>)> {
         let png = image.png()?;
-        let path = file_path();
+        let path = file_path("png");
         std::fs::write(&path, &png).with_context(|| format!("writing {}", path.display()))?;
         copy(app, png.clone())?;
         Ok((path, png))
@@ -191,7 +265,7 @@ fn finish(app: &gtk::Application, screens: &[Screen], image: Image) {
     match result {
         Ok((path, png)) => {
             log::info!("saved {}", path.display());
-            card::saved(app, monitor.as_ref(), &image, path, png);
+            card::saved(app, monitor.as_ref(), &image, path, Some(png));
         }
         Err(err) => card::failed(app, monitor.as_ref(), &format!("{err:#}")),
     }
@@ -216,17 +290,17 @@ fn fail(app: &gtk::Application, message: &str) {
 }
 
 /// `~/<prefix>-2026-10-19_22-50-12.png`, made unique if taken.
-fn file_path() -> PathBuf {
+fn file_path(extension: &str) -> PathBuf {
     let prefix = tr("blink-file-prefix");
     let stamp = glib::DateTime::now_local()
         .and_then(|d| d.format("%Y-%m-%d_%H-%M-%S"))
         .map(|s| s.to_string())
         .unwrap_or_else(|_| "now".into());
     let home = glib::home_dir();
-    let mut path = home.join(format!("{prefix}-{stamp}.png"));
+    let mut path = home.join(format!("{prefix}-{stamp}.{extension}"));
     let mut n = 2;
     while path.exists() {
-        path = home.join(format!("{prefix}-{stamp}-{n}.png"));
+        path = home.join(format!("{prefix}-{stamp}-{n}.{extension}"));
         n += 1;
     }
     path

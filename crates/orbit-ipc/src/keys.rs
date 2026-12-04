@@ -74,4 +74,6 @@ pub const DEFAULT: &[(&str, &str)] = &[
     ("Mod+Alt+S", "exec orbit-settings screen-reader toggle"),
     ("Mod+Alt+P", "session_mode toggle presentation"),
     ("Mod+Alt+F", "session_mode toggle focus"),
+    // Orbit-Blink: recording the screen starts, and the same keys stop it.
+    ("Mod+Alt+R", "exec orbit-blink record"),
 ];

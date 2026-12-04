@@ -101,6 +101,7 @@ fn describe(command: &str) -> String {
         "focus next" => "settings-keys-do-focus-next",
         "focus prev" => "settings-keys-do-focus-prev",
         "session_mode toggle presentation" => "settings-keys-do-presentation",
+        "exec orbit-blink record" => "settings-keys-do-record",
         "session_mode toggle focus" => "settings-keys-do-focus-mode",
         _ => "",
     };

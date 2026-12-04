@@ -87,6 +87,7 @@ pub fn show(app: &gtk::Application) {
                 mode,
                 delay: Duration::from_secs_f64(delay.value()) + VANISH,
                 cursor: cursor.is_active(),
+                record: false,
             };
             // Keep running once the window is gone.
             let hold = app.hold();

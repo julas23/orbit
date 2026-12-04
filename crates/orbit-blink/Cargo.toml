@@ -14,6 +14,7 @@ section = "graphics"
 priority = "optional"
 extended-description = "Orbit-Blink: screen capture. Part of the Orbit desktop (https://github.com/julas23/orbit)."
 depends = "$auto"
+recommends = "gstreamer1.0-plugins-good, gstreamer1.0-plugins-ugly"
 assets = [
     ["target/release/orbit-blink", "usr/bin/", "755"],
     ["../../data/io.github.julas23.Orbit.Blink.desktop", "usr/share/applications/", "644"],
@@ -32,3 +33,7 @@ async-channel.workspace = true
 wayland-client.workspace = true
 wayland-protocols-wlr.workspace = true
 rustix.workspace = true
+libc.workspace = true
+glib-unix.workspace = true
+gst.workspace = true
+gst-app.workspace = true

@@ -175,6 +175,69 @@ pub fn screens(cursor: bool) -> anyhow::Result<Vec<Screen>> {
     Ok(screens)
 }
 
+/// One output captured again and again over one connection: the frames
+/// of a recording (`record`).
+pub struct Grabber {
+    conn: Connection,
+    queue: wayland_client::EventQueue<State>,
+    state: State,
+    shm: wl_shm::WlShm,
+    manager: ZwlrScreencopyManagerV1,
+    output: wl_output::WlOutput,
+}
+
+impl Grabber {
+    /// The output named `name` (`eDP-1`).
+    pub fn new(name: &str) -> anyhow::Result<Self> {
+        let conn = Connection::connect_to_env().context("connecting to the Wayland display")?;
+        let (globals, mut queue) = registry_queue_init::<State>(&conn)?;
+        let qh = queue.handle();
+        let shm: wl_shm::WlShm = globals.bind(&qh, 1..=1, ()).context("no wl_shm")?;
+        let manager: ZwlrScreencopyManagerV1 = globals
+            .bind(&qh, 1..=3, ())
+            .context("the compositor has no wlr-screencopy")?;
+        let mut state = State::default();
+        let outputs: Vec<wl_output::WlOutput> = globals.contents().with_list(|list| {
+            list.iter()
+                .filter(|g| g.interface == "wl_output")
+                .enumerate()
+                .map(|(index, g)| {
+                    state.names.push(String::new());
+                    globals.registry().bind(g.name, g.version.min(4), &qh, index)
+                })
+                .collect()
+        });
+        queue.roundtrip(&mut state)?;
+        let index = state
+            .names
+            .iter()
+            .position(|n| n == name)
+            .with_context(|| format!("no output {name}"))?;
+        let output = outputs[index].clone();
+        Ok(Self {
+            conn,
+            queue,
+            state,
+            shm,
+            manager,
+            output,
+        })
+    }
+
+    /// The output now.
+    pub fn grab(&mut self, cursor: bool) -> anyhow::Result<Image> {
+        capture(
+            &self.conn,
+            &mut self.queue,
+            &mut self.state,
+            &self.shm,
+            &self.manager,
+            &self.output,
+            cursor,
+        )
+    }
+}
+
 fn capture(
     conn: &Connection,
     queue: &mut wayland_client::EventQueue<State>,
