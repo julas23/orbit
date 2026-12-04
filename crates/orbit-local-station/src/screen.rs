@@ -328,21 +328,30 @@ impl Screen {
         self.dirty = true;
     }
 
-    /// Draws the `video`, with `ui` over it if given, if something changed
-    /// and the screen can take a frame.
-    pub fn draw(&mut self, ui: Option<&MemoryRenderBuffer>, video: Option<&Frame>) {
+    /// Draws the `video`, with `ui` over it if given (only its `part`, at
+    /// its place, when one is given: the overlay over the video), if
+    /// something changed and the screen can take a frame.
+    pub fn draw(
+        &mut self,
+        ui: Option<(&MemoryRenderBuffer, Option<smithay::utils::Rectangle<i32, smithay::utils::Logical>>)>,
+        video: Option<&Frame>,
+    ) {
         if !self.dirty || self.waiting || !self.session.is_active() {
             return;
         }
         let mut elements = Vec::with_capacity(2);
-        if let Some(ui) = ui {
+        if let Some((ui, part)) = ui {
+            let (at, src, size) = match part {
+                Some(part) => ((f64::from(part.loc.x), f64::from(part.loc.y)), Some(part.to_f64()), Some(part.size)),
+                None => ((0.0, 0.0), None, None),
+            };
             match MemoryRenderBufferRenderElement::from_buffer(
                 &mut self.renderer,
-                (0.0, 0.0),
+                at,
                 ui,
                 None,
-                None,
-                None,
+                src,
+                size,
                 Kind::Unspecified,
             ) {
                 Ok(element) => elements.push(Element::Memory(element)),

@@ -81,13 +81,21 @@ pub enum Tail {
 /// The encoder: frames in (`push`), H.264 out of its tail.
 pub struct Encoder {
     pub pipeline: gst::Pipeline,
+    /// Which encoder: `VA-API`, `NVENC` or `x264`.
+    pub name: &'static str,
     source: gst_app::AppSrc,
     sink: Option<gst_app::AppSink>,
     /// Behind the encoder: asked for key frames.
     parse: gst::Element,
     allocator: gst_allocators::DmaBufAllocator,
     start: Instant,
+    /// How long each of the last frames took from `push` to H.264, in
+    /// milliseconds (the station's overlay shows it, `timing`).
+    timings: std::sync::Arc<std::sync::Mutex<std::collections::VecDeque<f32>>>,
 }
+
+/// Frames whose encoding time is kept.
+const TIMINGS: usize = 120;
 
 impl Encoder {
     /// A pipeline for `planes` (the capture's buffers, all the same size)
@@ -131,18 +139,39 @@ impl Encoder {
             );
         }
         let kbps = bitrate_kbps(size.0, size.1);
-        let chain = match std::env::var("ORBIT_REMOTE_ENCODER").as_deref() {
-            Ok("nvenc") => nvenc(kbps, size)?,
-            Ok("va") => va(kbps, size)?,
-            Ok("x264") => software(kbps, size)?,
-            _ if gst::ElementFactory::find("vah264enc").is_some() => va(kbps, size)?,
-            _ if gst::ElementFactory::find("nvh264enc").is_some() => nvenc(kbps, size)?,
-            _ => software(kbps, size)
-                .context("no H.264 encoder: neither VA-API's, NVENC nor x264 (gstreamer1.0-plugins-ugly)")?,
+        let (name, chain) = match std::env::var("ORBIT_REMOTE_ENCODER").as_deref() {
+            Ok("nvenc") => ("NVENC", nvenc(kbps, size)?),
+            Ok("va") => ("VA-API", va(kbps, size)?),
+            Ok("x264") => ("x264", software(kbps, size)?),
+            _ if gst::ElementFactory::find("vah264enc").is_some() => ("VA-API", va(kbps, size)?),
+            _ if gst::ElementFactory::find("nvh264enc").is_some() => ("NVENC", nvenc(kbps, size)?),
+            _ => (
+                "x264",
+                software(kbps, size)
+                    .context("no H.264 encoder: neither VA-API's, NVENC nor x264 (gstreamer1.0-plugins-ugly)")?,
+            ),
         };
         let parse = gst::ElementFactory::make("h264parse")
             .property("config-interval", -1i32)
             .build()?;
+        // Each frame's time through the encoder: its PTS is when it was
+        // pushed (`push`), counted from `start`.
+        let start = Instant::now();
+        let timings = std::sync::Arc::new(std::sync::Mutex::new(std::collections::VecDeque::with_capacity(TIMINGS)));
+        if let Some(pad) = parse.static_pad("sink") {
+            let timings = timings.clone();
+            pad.add_probe(gst::PadProbeType::BUFFER, move |_, info| {
+                if let Some(pts) = info.buffer().and_then(|b| b.pts()) {
+                    let ms = (start.elapsed().as_nanos() as f64 - pts.nseconds() as f64) / 1e6;
+                    let mut kept = timings.lock().expect("not poisoned");
+                    if kept.len() == TIMINGS {
+                        kept.pop_front();
+                    }
+                    kept.push_back(ms.max(0.0) as f32);
+                }
+                gst::PadProbeReturn::Ok
+            });
+        }
         let pipeline = gst::Pipeline::new();
         let mut elements: Vec<gst::Element> = vec![source.clone().upcast()];
         elements.extend(chain);
@@ -190,12 +219,25 @@ impl Encoder {
         })?;
         Ok(Self {
             pipeline,
+            name,
             source,
             sink,
             parse,
             allocator: gst_allocators::DmaBufAllocator::new(),
-            start: Instant::now(),
+            start,
+            timings,
         })
+    }
+
+    /// The median and the worst time a frame took through the encoder,
+    /// over the last `TIMINGS` frames, in milliseconds.
+    pub fn timing(&self) -> Option<(f32, f32)> {
+        let mut kept: Vec<f32> = self.timings.lock().ok()?.iter().copied().collect();
+        if kept.is_empty() {
+            return None;
+        }
+        kept.sort_by(f32::total_cmp);
+        Some((kept[kept.len() / 2], kept[kept.len() - 1]))
     }
 
     /// Starts a WebRTC encoder, once its data channels are made.

@@ -28,7 +28,7 @@ use std::{
         Arc,
         mpsc::{self, Receiver, RecvTimeoutError},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use anyhow::anyhow;
@@ -64,6 +64,8 @@ pub enum Event {
     Lost(String),
     /// The user left the session on the server: the station is done.
     Ended,
+    /// The link's numbers over the last second (`stats`).
+    Stats(crate::stats::Stats),
 }
 
 /// What the station tells the link.
@@ -327,7 +329,29 @@ impl Link {
         // The gamepads, for this session only: the next is told them anew.
         let mut pads = Pads::new();
         let mut lanes = Lanes::new(video.channels());
+        // The numbers for the overlay, once a second (`stats`).
+        let began = Instant::now();
+        let mut measured = Instant::now();
+        let mut stats = crate::stats::Stats::default();
+        let mut bytes_before: Option<u64> = None;
         loop {
+            if measured.elapsed() >= Duration::from_secs(1) {
+                let seconds = measured.elapsed().as_secs_f64();
+                measured = Instant::now();
+                let received = video.received();
+                stats.kbps = match (received.bytes, bytes_before) {
+                    (Some(now), Some(before)) if now >= before => Some((now - before) as f64 * 8.0 / 1000.0 / seconds),
+                    _ => None,
+                };
+                bytes_before = received.bytes;
+                stats.jitter_ms = received.jitter_ms;
+                stats.lost = received.lost;
+                self.tell(Event::Stats(stats.clone()));
+                let ping = json!({ "type": "ping", "t": began.elapsed().as_secs_f64() * 1000.0 });
+                if let Err(why) = send(ws, &ping) {
+                    return Ok(why);
+                }
+            }
             // Whatever rang, all is looked at below.
             while (&self.woken).read(&mut [0u8; 64]).is_ok_and(|n| n > 0) {}
             while let Ok(command) = self.commands.try_recv() {
@@ -371,6 +395,16 @@ impl Link {
                             }
                             Some("ice") => video.ice(&message),
                             Some("ended") => return Err(Woken::Ended),
+                            Some("pong") => {
+                                if let Some(sent) = message["t"].as_f64() {
+                                    stats.rtt_ms = Some(began.elapsed().as_secs_f64() * 1000.0 - sent);
+                                }
+                                stats.encoder = message["encoder"].as_str().map(str::to_owned);
+                                stats.encode_ms = message["encode_ms"]
+                                    .as_f64()
+                                    .zip(message["encode_worst_ms"].as_f64())
+                                    .filter(|(median, _)| *median > 0.0);
+                            }
                             other => log::debug!("station: {other:?}"),
                         }
                     }

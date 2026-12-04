@@ -85,6 +85,15 @@ fn va_element(kind: &str) -> String {
         .unwrap_or_else(|| format!("va{kind}"))
 }
 
+/// The decoder in use, in words, for the overlay.
+pub fn decoder_name() -> &'static str {
+    match decoder() {
+        Decoder::Vaapi => "VA-API",
+        Decoder::V4l2 => "V4L2",
+        _ => "software (libav)",
+    }
+}
+
 /// The decoder to use. GStreamer's VA and V4L2 plugins register
 /// `vah264dec` and `v4l2h264dec` only when a device can decode H.264, so
 /// finding them is the test.
@@ -132,7 +141,55 @@ pub struct Video {
     channels: Channels,
 }
 
+/// What `webrtcbin` says it received (`Video::received`).
+#[derive(Debug, Default)]
+pub struct Received {
+    /// All the media's bytes so far.
+    pub bytes: Option<u64>,
+    /// The video's (the stream with the most bytes).
+    pub jitter_ms: Option<f64>,
+    pub lost: Option<i64>,
+}
+
 impl Video {
+    /// `webrtcbin`'s statistics, now: the inbound streams' bytes, the
+    /// video's jitter, the packets lost.
+    pub fn received(&self) -> Received {
+        let promise = gst::Promise::new();
+        self.webrtc
+            .emit_by_name::<()>("get-stats", &[&None::<gst::Pad>, &promise]);
+        let mut received = Received::default();
+        if promise.wait() != gst::PromiseResult::Replied {
+            return received;
+        }
+        let Some(reply) = promise.get_reply() else {
+            return received;
+        };
+        let mut most = 0u64;
+        for (_, value) in reply.iter() {
+            let Ok(stream) = value.get::<gst::Structure>() else {
+                continue;
+            };
+            let inbound = stream
+                .get::<gst_webrtc::WebRTCStatsType>("type")
+                .is_ok_and(|t| t == gst_webrtc::WebRTCStatsType::InboundRtp);
+            if !inbound {
+                continue;
+            }
+            let bytes = stream.get::<u64>("bytes-received").unwrap_or(0);
+            received.bytes = Some(received.bytes.unwrap_or(0) + bytes);
+            let lost = stream.get::<i64>("packets-lost").ok();
+            if let Some(lost) = lost {
+                received.lost = Some(received.lost.unwrap_or(0) + lost);
+            }
+            if bytes >= most {
+                most = bytes;
+                received.jitter_ms = stream.get::<f64>("jitter").ok().map(|s| s * 1000.0);
+            }
+        }
+        received
+    }
+
     /// A receiver for a monitor of `size`: frames go to `events`, the
     /// answer and ICE candidates to `out` (with `wake` rung for each).
     pub fn new(

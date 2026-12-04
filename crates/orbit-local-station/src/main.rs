@@ -13,11 +13,13 @@
 //! kept in the user's file. `output:` there picks the monitor (as
 //! `HDMI-A-1`), else the first connected one; `decoder:` the video's
 //! decoder, `vaapi`, `v4l2` (a Raspberry Pi's) or `software` (`auto`, the
-//! default, takes the first of them the machine has).
+//! default, takes the first of them the machine has); `stats: true`
+//! shows the link's numbers over the video from the start (`stats`).
 //!
 //! While the session's video shows, the keys and the mouse are the
 //! server's, but for Ctrl+Alt+F1…F12, which change the console, and
-//! Ctrl+Alt+Backspace, which quits; leaving the session on the server
+//! Ctrl+Alt+Backspace, which quits, and Ctrl+Alt+I, which shows or hides
+//! the link's numbers in a corner (`stats`); leaving the session on the server
 //! quits too. Its gamepads and joysticks are the session's as well
 //! (`pads`), made again on the server. Before it, F2 types another server.
 
@@ -26,6 +28,7 @@ mod lanes;
 mod link;
 mod pads;
 mod screen;
+mod stats;
 mod ui;
 mod video;
 
@@ -58,6 +61,9 @@ struct Config {
     output: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     decoder: Option<Decoder>,
+    /// The link's numbers over the video from the start (`stats`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    stats: Option<bool>,
 }
 
 fn user_config() -> PathBuf {
@@ -83,6 +89,7 @@ fn config() -> anyhow::Result<Config> {
         server: user.server.or(system.server),
         output: user.output.or(system.output),
         decoder: user.decoder.or(system.decoder),
+        stats: user.stats.or(system.stats),
     })
 }
 
@@ -136,11 +143,17 @@ pub struct Station {
     video: Option<Frame>,
     /// Where the mouse is, in the screen's pixels.
     at: (f64, f64),
+    /// The link's numbers shown over the video (Ctrl+Alt+I, `stats`).
+    stats_shown: bool,
+    /// Frames shown since the last numbers, and when those came.
+    frames: u32,
+    counted: std::time::Instant,
 }
 
 // evdev's codes (linux/input-event-codes.h).
 const KEY_ESC: u32 = 1;
 const KEY_BACKSPACE: u32 = 14;
+const KEY_I: u32 = 23;
 const KEY_ENTER: u32 = 28;
 const KEY_KPENTER: u32 = 96;
 const KEY_LEFTCTRL: u32 = 29;
@@ -293,6 +306,15 @@ impl Station {
                 self.quit = true;
                 return;
             }
+            if key.code == KEY_I {
+                self.stats_shown = !self.stats_shown;
+                log::info!("station: the link's numbers {}", if self.stats_shown { "shown" } else { "hidden" });
+                if !self.stats_shown {
+                    self.ui.face.set_stats("".into());
+                }
+                self.screen.changed();
+                return;
+            }
         }
         if self.video.is_some() {
             return self.input(json!({ "type": "key", "evdev": key.code, "down": true }));
@@ -437,7 +459,20 @@ impl Station {
                 self.at = (f64::from(self.screen.size.0) / 2.0, f64::from(self.screen.size.1) / 2.0);
             }
             self.video = Some(frame);
+            self.frames += 1;
             return self.screen.changed();
+        }
+        if let Event::Stats(stats) = event {
+            let seconds = self.counted.elapsed().as_secs_f64().max(0.001);
+            let fps = f64::from(self.frames) / seconds;
+            (self.frames, self.counted) = (0, std::time::Instant::now());
+            if self.stats_shown {
+                let size = self.video.as_ref().map_or((0, 0), |v| v.source);
+                self.ui
+                    .face
+                    .set_stats(stats.text(fps, size, video::decoder_name()).into());
+            }
+            return;
         }
         // The address being typed stays on the screen; the link's news wait.
         if let Typing::Address { .. } = self.typing {
@@ -476,7 +511,7 @@ impl Station {
                     self.screen.changed();
                 }
             }
-            Event::Frame(_) | Event::Ended => {}
+            Event::Frame(_) | Event::Ended | Event::Stats(_) => {}
         }
     }
 }
@@ -551,6 +586,9 @@ fn run() -> anyhow::Result<()> {
         held: HashSet::new(),
         video: None,
         at: (0.0, 0.0),
+        stats_shown: config.stats.unwrap_or(false),
+        frames: 0,
+        counted: std::time::Instant::now(),
     };
     match server {
         Some(server) => {
@@ -570,8 +608,13 @@ fn run() -> anyhow::Result<()> {
         if station.ui.update() {
             station.screen.changed();
         }
-        // The station's own screens only when there is no video.
-        let ui = station.video.is_none().then_some(&station.ui.buffer);
+        // The station's own screens when there is no video; over it, only
+        // the corner with the link's numbers, when they are shown.
+        let ui = match (&station.video, station.stats_shown) {
+            (None, _) => Some((&station.ui.buffer, None)),
+            (Some(_), true) => Some((&station.ui.buffer, Some(station.ui.stats_part()))),
+            (Some(_), false) => None,
+        };
         station.screen.draw(ui, station.video.as_ref());
         // Asleep until an event, or until Slint has something to do.
         let wake = station.ui.next_wake();

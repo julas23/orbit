@@ -549,6 +549,21 @@ fn stream(ws: &mut WebSocket<TcpStream>, shared: &Shared, screen: Option<(u32, u
                     webrtc.emit_by_name::<()>("add-ice-candidate", &[&mline, &candidate]);
                 }
             }
+            // The station measures the round trip, and is told how long a
+            // frame takes to encode here (its overlay, Ctrl+Alt+I).
+            Some("ping") => {
+                let (median, worst) = encoder.timing().unwrap_or_default();
+                let pong = json!({
+                    "type": "pong",
+                    "t": message["t"],
+                    "encode_ms": median,
+                    "encode_worst_ms": worst,
+                    "encoder": encoder.name,
+                });
+                if let Err(err) = ws.send(Message::text(pong.to_string())) {
+                    break Err(anyhow!("websocket: {err}"));
+                }
+            }
             _ => {}
         }
     };
