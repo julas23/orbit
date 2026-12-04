@@ -4809,12 +4809,14 @@ name = "orbit-notify"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-channel",
  "gio-unix",
  "gtk4",
  "gtk4-layer-shell",
  "log",
  "orbit-app",
  "orbit-common",
+ "orbit-ipc",
  "serde",
  "serde_json",
 ]
@@ -5093,6 +5095,7 @@ dependencies = [
  "orbit-ipc",
  "orbit-services",
  "serde_json",
+ "serde_yaml_ng",
 ]
 
 [[package]]

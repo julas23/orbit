@@ -56,6 +56,8 @@ pub const EVENTS: &[(&str, u32)] = &[
     ("input", EVENT | 0x15),
     // Orbit's own: the session locked or unlocked ({"change": "locked"}).
     ("lock", EVENT | 0x16),
+    // Orbit's own: the session mode changed ({"change": "presentation"}).
+    ("session_mode", EVENT | 0x17),
 ];
 
 /// The type of the event called `name`.
@@ -124,6 +126,31 @@ pub fn socket_path() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+/// Orbit-Core's socket found without the environment, from outside the
+/// session (a console, SSH): this user's `orbit-ipc.UID.PID.sock` in
+/// `$XDG_RUNTIME_DIR` (else `/run/user/UID`) whose core is still running,
+/// the newest when there are several (a nested core beside the session's).
+pub fn discover() -> Option<PathBuf> {
+    let uid = std::fs::metadata("/proc/self")
+        .ok()
+        .map(|m| std::os::unix::fs::MetadataExt::uid(&m))?;
+    let dir = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(format!("/run/user/{uid}")));
+    let prefix = format!("orbit-ipc.{uid}.");
+    std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let pid: u32 = name.strip_prefix(&prefix)?.strip_suffix(".sock")?.parse().ok()?;
+            let started = std::fs::metadata(format!("/proc/{pid}")).ok()?.modified().ok()?;
+            Some((started, e.path()))
+        })
+        .max_by_key(|(started, _)| *started)
+        .map(|(_, path)| path)
+}
+
 /// Whether a compositor that speaks this protocol is there.
 pub fn available() -> bool {
     socket_path().is_some()
@@ -137,6 +164,18 @@ impl Connection {
         let path = socket_path()
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "neither ORBIT_SOCK nor SWAYSOCK is set"))?;
         Ok(Self(UnixStream::connect(path)?))
+    }
+
+    /// As `open`, or, with nothing in the environment, the socket of this
+    /// user's running Orbit-Core (`discover`).
+    pub fn open_or_discover() -> io::Result<Self> {
+        match Self::open() {
+            Err(err) if err.kind() == io::ErrorKind::NotFound && socket_path().is_none() => {
+                let path = discover().ok_or(err)?;
+                Ok(Self(UnixStream::connect(path)?))
+            }
+            other => other,
+        }
     }
 
     /// Sends a message and returns the reply's payload.

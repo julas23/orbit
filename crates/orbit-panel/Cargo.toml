@@ -18,6 +18,7 @@ recommends = "upower, network-manager, pipewire-pulse, bluez, ddcutil, fonts-not
 assets = [
     ["target/release/orbit-panel", "usr/bin/", "755"],
     ["../../scripts/orbit-session", "usr/bin/", "755"],
+    ["../../scripts/orbit-supervise", "usr/bin/", "755"],
 ]
 
 [dependencies]

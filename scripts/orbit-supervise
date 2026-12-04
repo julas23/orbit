@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# orbit-supervise — runs a session program and brings it back when it
+# crashes, so a panel or a dock that dies does not leave the session
+# without one (the panel's segfault on a monitor hotplug, 2026-11-11, left
+# the think without a panel until it was started by hand).
+#
+#   orbit-supervise NAME COMMAND [ARGS…]
+#
+# Started again: an end by a signal other than SIGTERM, SIGINT or SIGHUP
+# (a segfault, an abort) or by a non-zero status (a panic is 101).
+# Not started again: status 0 (it quit on purpose) or SIGTERM/SIGINT/SIGHUP
+# (orbit-session's own restart, or the session ending) — and after
+# MAX crashes within WINDOW seconds, when a notification says so instead
+# of looping. Each crash is a line in ~/.local/state/orbit/session.log,
+# which `orbitctl health` reads.
+set -u
+NAME=${1:?usage: orbit-supervise NAME COMMAND [ARGS…]}
+shift
+MAX=${ORBIT_SUPERVISE_MAX:-5}
+WINDOW=${ORBIT_SUPERVISE_WINDOW:-300}
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/orbit
+mkdir -p "$STATE"
+LOG=$STATE/session.log
+
+log() {
+  printf '[%s %s orbit-supervise] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" >>"$LOG"
+}
+
+# Our own end ends the program too (orbit-session kills the supervisor
+# by name, or the session goes).
+child=0
+stop() {
+  [ "$child" -gt 0 ] && kill -TERM "$child" 2>/dev/null
+  exit 0
+}
+trap stop TERM INT HUP
+
+crashes=()
+while :; do
+  "$@" >/dev/null 2>&1 </dev/null &
+  child=$!
+  wait "$child"
+  status=$?
+  child=0
+  case $status in
+    0) exit 0 ;;
+    129|130|143) exit 0 ;; # SIGHUP, SIGINT, SIGTERM: on purpose
+  esac
+  if [ "$status" -gt 128 ]; then
+    why="ended by signal $((status - 128))"
+  else
+    why="exited with status $status"
+  fi
+  now=$(date +%s)
+  kept=()
+  for t in "${crashes[@]}"; do
+    [ $((now - t)) -lt "$WINDOW" ] && kept+=("$t")
+  done
+  crashes=("${kept[@]}" "$now")
+  if [ "${#crashes[@]}" -gt "$MAX" ]; then
+    log ERROR "$NAME $why: ${#crashes[@]} crashes in ${WINDOW}s, not started again"
+    command -v notify-send >/dev/null &&
+      notify-send -u critical -a Orbit "$NAME keeps crashing" \
+        "It ended ${#crashes[@]} times in $((WINDOW / 60)) minutes and was left off. orbit-session starts it again; ~/.local/state/orbit/session.log says more."
+    exit 1
+  fi
+  log WARN "$NAME $why; started again (${#crashes[@]} of $MAX)"
+  sleep 1
+done

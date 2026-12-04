@@ -13,7 +13,14 @@
 //!
 //! is Orbit-Settings' Services page instead (`services.rs`): it needs no
 //! orbit-core.
+//!
+//!   orbitctl health [--json]
+//!
+//! the session at a glance: the core, every component's memory and CPU,
+//! the configuration files checked, the logs' recent problems
+//! (`health.rs`).
 
+mod health;
 mod services;
 
 use std::process::ExitCode;
@@ -24,6 +31,9 @@ fn main() -> ExitCode {
     let all: Vec<String> = std::env::args().skip(1).collect();
     if all.first().is_some_and(|a| a == "services") {
         return services::main(&all[1..]);
+    }
+    if all.first().is_some_and(|a| a == "health") {
+        return health::main(&all[1..]);
     }
     let mut args = all.into_iter();
     let mut kind = RUN_COMMAND;
@@ -51,7 +61,7 @@ fn main() -> ExitCode {
         }
     }
     let payload = words.join(" ");
-    let mut conn = match Connection::open() {
+    let mut conn = match Connection::open_or_discover() {
         Ok(c) => c,
         Err(err) => {
             eprintln!("orbitctl: {err}");
@@ -70,7 +80,9 @@ fn main() -> ExitCode {
         loop {
             match conn.receive() {
                 Ok((_, body)) => {
-                    print(&body, raw, 0);
+                    // An event: printed whole (kind 0 would be RUN_COMMAND,
+                    // whose replies print only their errors).
+                    print(&body, raw, SUBSCRIBE);
                 }
                 Err(err) => {
                     eprintln!("orbitctl: {err}");

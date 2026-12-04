@@ -7,6 +7,9 @@
 #
 #   orbit-session [--fallback COMMAND]
 #
+# The panel and the dock run under orbit-supervise, which starts them again
+# when they crash (with a limit, so a crash loop stops and says so).
+#
 # Order matters: each surface reserves its edge and the compositor lays them
 # out as they appear, so the panel goes first (full height) and the dock
 # after it (top edge, to the right of the panel).
@@ -30,7 +33,20 @@ if [ "${1:-}" = --fallback ]; then
   FALLBACK=${2:-}
 fi
 
-# Restart: stop what is running.
+# A program under orbit-supervise (when it is installed), detached.
+supervised() {
+  local sup
+  sup=$(bin orbit-supervise)
+  if [ -n "$sup" ]; then
+    setsid "$sup" "$1" "$(bin "$1")" >/dev/null 2>&1 </dev/null &
+  else
+    setsid "$(bin "$1")" >/dev/null 2>&1 </dev/null &
+  fi
+}
+
+# Restart: stop what is running (the supervisors first, which take their
+# program along).
+pkill -x orbit-supervise 2>/dev/null
 pkill -x orbit-dock 2>/dev/null
 pkill -x orbit-panel 2>/dev/null
 for _ in $(seq 1 20); do
@@ -38,7 +54,7 @@ for _ in $(seq 1 20); do
   sleep 0.1
 done
 
-setsid "$(bin orbit-panel)" >/dev/null 2>&1 < /dev/null &
+supervised orbit-panel
 
 up=false
 for _ in $(seq 1 30); do
@@ -51,6 +67,7 @@ done
 
 if ! $up; then
   echo "orbit-session: orbit-panel did not start" >&2
+  pkill -x orbit-supervise 2>/dev/null
   pkill -x orbit-panel 2>/dev/null
   if [ -n "$FALLBACK" ]; then
     echo "orbit-session: running the fallback: $FALLBACK" >&2
@@ -61,7 +78,7 @@ fi
 
 # Give the panel's surface a moment to be mapped before the dock's.
 sleep 0.5
-setsid "$(bin orbit-dock)" >/dev/null 2>&1 < /dev/null &
+supervised orbit-dock
 
 # Notifications (the panel's "syncing before leaving" among them). Left
 # running on a restart, so the centre keeps its history; a second launch
