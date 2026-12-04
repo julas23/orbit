@@ -4886,8 +4886,6 @@ dependencies = [
  "log",
  "orbit-app",
  "orbit-common",
- "serde",
- "serde_json",
 ]
 
 [[package]]

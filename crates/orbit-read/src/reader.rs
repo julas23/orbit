@@ -246,6 +246,14 @@ impl Reader {
     }
 
     fn connect(self: &Rc<Self>) {
+        // Closing keeps the page.
+        let weak = Rc::downgrade(self);
+        self.window.connect_close_request(move |_| {
+            if let Some(r) = weak.upgrade() {
+                r.leave_current();
+            }
+            glib::Propagation::Proceed
+        });
         let weak = Rc::downgrade(self);
         self.bar.sidebar.connect_toggled(move |b| {
             if let Some(r) = weak.upgrade()
@@ -381,6 +389,7 @@ impl Reader {
     // ------------------------------------------------------------ opening
 
     pub fn open(self: &Rc<Self>, path: &Path) {
+        self.leave_current();
         let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         *self.path.borrow_mut() = Some(path.clone());
         match crate::kind_of(&path) {
@@ -401,6 +410,11 @@ impl Reader {
                 });
                 let title = pdf.title();
                 pdf.show_sidebar(self.bar.sidebar.is_active());
+                // The page it was left at, if it was.
+                if let Some(page) = pages().get(path).map(|p| p as usize).filter(|p| *p < pdf.n_pages()) {
+                    log::info!("read: page {} as it was left", page + 1);
+                    pdf.go_to_later(page);
+                }
                 self.show(Doc::Pdf(pdf), path, title);
             }
             Err(err) if err.matches(poppler::Error::Encrypted) => {
@@ -455,6 +469,15 @@ impl Reader {
         self.window.set_title(Some(&title.unwrap_or(name)));
         self.update();
         self.run_search();
+    }
+
+    /// Keeps the page the PDF shown is at (the first: forgotten).
+    fn leave_current(&self) {
+        let (Some(Doc::Pdf(pdf)), Some(path)) = (&*self.doc.borrow(), self.path.borrow().clone()) else {
+            return;
+        };
+        let page = pdf.current_page();
+        pages().set(&path, (page > 0).then_some(page as f64));
     }
 
     fn failed(&self, path: &Path, reason: &str) {
@@ -603,6 +626,11 @@ impl Reader {
         };
         self.counter.set_label(&count);
     }
+}
+
+/// Where each PDF was left: its page, from 0 (`orbit_common::places`).
+fn pages() -> orbit_common::places::Places {
+    orbit_common::places::Places::new("read/pages.json")
 }
 
 fn file_name(path: &Path) -> String {

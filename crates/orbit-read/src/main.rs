@@ -5,7 +5,8 @@
 //! selection and copying, links, night mode and printing; a document with
 //! a password asks for it. Markdown is laid out — headings, lists, code,
 //! tables, images, links — with its source a button away. Plain text in a
-//! monospaced font. Documents always open at the top.
+//! monospaced font. A PDF opens at the page it was left at (kept in
+//! `~/.local/state/orbit/read/pages.json`); the rest at the top.
 
 mod actions;
 mod pdf;

@@ -5,6 +5,7 @@
 pub mod backend;
 pub mod config;
 pub mod natural;
+pub mod places;
 pub mod style;
 pub mod sway;
 

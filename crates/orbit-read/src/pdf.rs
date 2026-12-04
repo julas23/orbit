@@ -487,6 +487,29 @@ impl PdfView {
         }
     }
 
+    /// Scrolls to page `i` once the pages are laid out (right after
+    /// opening, which takes a few frames); gives up after two seconds.
+    pub fn go_to_later(self: &Rc<Self>, i: usize) {
+        let weak = Rc::downgrade(self);
+        let mut tries = 0;
+        glib::timeout_add_local(std::time::Duration::from_millis(50), move || {
+            let Some(pdf) = weak.upgrade() else {
+                return glib::ControlFlow::Break;
+            };
+            tries += 1;
+            let ready = pdf.pages_box.height() > 0
+                && pdf
+                    .tops()
+                    .nth(i)
+                    .is_some_and(|top| pdf.scrolled.vadjustment().upper() > top);
+            if ready || tries > 40 {
+                pdf.go_to(i, None);
+                return glib::ControlFlow::Break;
+            }
+            glib::ControlFlow::Continue
+        });
+    }
+
     fn link_at(&self, i: usize, x: f64, y: f64) -> Option<Target> {
         let page = &self.pages[i];
         let zoom = self.zoom.get();
