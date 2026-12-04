@@ -2,7 +2,8 @@
 //! is on the session bus (MPRIS: Spotify, browsers, Orbit-Play, mpv…).
 //! The player playing now is the one controlled; with none playing, the
 //! first one found. The middle button shows play or pause as the player is,
-//! checked every two seconds while the panel runs.
+//! checked every two seconds while the panel runs; the buttons' tooltips
+//! say what plays (title — artist, and the player).
 
 use std::time::Duration;
 
@@ -57,6 +58,41 @@ async fn players(bus: &gio::DBusConnection) -> Vec<(String, bool)> {
     found
 }
 
+/// What `name` plays, in a line: "Title — Artist (player)".
+async fn playing(bus: &gio::DBusConnection, name: &str) -> Option<String> {
+    let metadata = bus
+        .call_future(
+            Some(name),
+            PATH,
+            "org.freedesktop.DBus.Properties",
+            "Get",
+            Some(&(PLAYER, "Metadata").to_variant()),
+            Some(glib::VariantTy::new("(v)").expect("a type")),
+            gio::DBusCallFlags::NONE,
+            1000,
+        )
+        .await
+        .ok()
+        .and_then(|v| v.child_value(0).as_variant())?;
+    let dict = glib::VariantDict::new(Some(&metadata));
+    let title = dict.lookup::<String>("xesam:title").ok().flatten().filter(|t| !t.is_empty());
+    let artist = dict
+        .lookup::<Vec<String>>("xesam:artist")
+        .ok()
+        .flatten()
+        .map(|a| a.join(", "))
+        .filter(|a| !a.is_empty());
+    let player = name.strip_prefix(PREFIX).unwrap_or(name);
+    let player = player.split('.').next().unwrap_or(player);
+    let what = match (title, artist) {
+        (Some(title), Some(artist)) => format!("{title} — {artist}"),
+        (Some(title), None) => title,
+        (None, Some(artist)) => artist,
+        (None, None) => return Some(player.to_owned()),
+    };
+    Some(format!("{what} ({player})"))
+}
+
 /// The player to act on: the one playing, else the first.
 async fn current(bus: &gio::DBusConnection) -> Option<(String, bool)> {
     let players = players(bus).await;
@@ -89,14 +125,33 @@ pub fn controls() -> gtk::Widget {
     row.append(&next);
 
     let update = {
-        let (bus, play) = (bus.clone(), play.downgrade());
+        let (bus, buttons) = (
+            bus.clone(),
+            [
+                (previous.downgrade(), "media-previous"),
+                (play.downgrade(), "media-play-pause"),
+                (next.downgrade(), "media-next"),
+            ],
+        );
         move || {
-            let (bus, play) = (bus.clone(), play.clone());
+            let (bus, buttons) = (bus.clone(), buttons.clone());
             glib::spawn_future_local(async move {
                 let state = current(&bus).await;
-                if let Some(play) = play.upgrade() {
-                    play.set_label(if state.as_ref().is_some_and(|(_, p)| *p) { PAUSE } else { PLAY });
-                    play.set_sensitive(state.is_some());
+                let what = match &state {
+                    Some((name, _)) => playing(&bus, name).await,
+                    None => None,
+                };
+                for (i, (button, tip)) in buttons.iter().enumerate() {
+                    let Some(button) = button.upgrade() else { continue };
+                    let tooltip = match &what {
+                        Some(what) => format!("{}\n{what}", tr(tip)),
+                        None => tr(tip),
+                    };
+                    button.set_tooltip_text(Some(&tooltip));
+                    if i == 1 {
+                        button.set_label(if state.as_ref().is_some_and(|(_, p)| *p) { PAUSE } else { PLAY });
+                        button.set_sensitive(state.is_some());
+                    }
                 }
             });
         }
