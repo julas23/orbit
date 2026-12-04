@@ -55,6 +55,7 @@ pub struct Editor {
     root: gtk::Box,
     launchers: gtk::Box,
     badges: Rc<Badges>,
+    running: Rc<crate::running::Running>,
     system: SystemApps,
     items: RefCell<Vec<Item>>,
     next: Cell<u64>,
@@ -99,6 +100,7 @@ impl Editor {
             root: root.clone(),
             launchers: launchers.clone(),
             badges: Badges::new(launchers),
+            running: crate::running::Running::new(),
             system: SystemApps::load(),
             items: RefCell::default(),
             next: Cell::new(0),
@@ -153,7 +155,7 @@ impl Editor {
                         editor.set_editing(true);
                     }
                 });
-                Some(launcher.button(self.icon_size, &self.badges, edit).upcast())
+                Some(launcher.button(self.icon_size, &self.badges, &self.running, edit).upcast())
             }
             Kind::App(_) => None,
         }

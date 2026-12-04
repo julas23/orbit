@@ -6,12 +6,14 @@
 //! file has none — and its recent files, which open in it.
 //!
 //! A launcher shows the unread count its application announces (see
-//! `badges`). The dock is edited in place (see `edit`); an AppImage added
+//! `badges`), and a dot while its application is open; a left click then
+//! goes to its window instead of launching (see `running`). The dock is edited in place (see `edit`); an AppImage added
 //! there brings its own icon and desktop file (see `appimage`).
 
 mod appimage;
 mod badges;
 mod edit;
+mod running;
 
 use std::{collections::HashMap, rc::Rc};
 
@@ -110,6 +112,9 @@ struct Launcher {
     actions: Option<gio_unix::DesktopAppInfo>,
     /// Names the application may be recorded under in the recent files.
     recent_names: Vec<String>,
+    /// Names its windows may have (`running`): the recent names and the
+    /// desktop file's whole id.
+    window_names: Vec<String>,
 }
 
 /// How many recent files the menu lists.
@@ -231,17 +236,32 @@ impl Launcher {
         recent_names.push(normalize(&name));
         recent_names.sort();
         recent_names.dedup();
+        let mut window_names = recent_names.clone();
+        window_names.extend(
+            [&info, &system_info]
+                .into_iter()
+                .flatten()
+                .filter_map(|i| i.id())
+                .map(|id| normalize(id.trim_end_matches(".desktop"))),
+        );
         Some(Self {
             name,
             icon,
             action,
             actions,
             recent_names,
+            window_names,
         })
     }
 
     /// The launcher's button; its menu offers `edit` (editing the dock).
-    fn button(self, icon_size: i32, badges: &badges::Badges, edit: Rc<dyn Fn()>) -> gtk::Button {
+    fn button(
+        self,
+        icon_size: i32,
+        badges: &badges::Badges,
+        running: &Rc<running::Running>,
+        edit: Rc<dyn Fn()>,
+    ) -> gtk::Button {
         let this = Rc::new(self);
         let image = match &this.icon {
             Some(IconSource::Spec(spec)) => orbit_app::icon(spec, icon_size),
@@ -252,15 +272,21 @@ impl Launcher {
             }
             None => orbit_app::icon("application-x-executable", icon_size),
         };
+        let overlay = badges.wrap(&image, this.recent_names.clone());
+        running.mark(&overlay, this.window_names.clone());
         let button = gtk::Button::builder()
             .css_classes(["app"])
             .tooltip_text(this.name.as_str())
-            .child(&badges.wrap(&image, this.recent_names.clone()))
+            .child(&overlay)
             .build();
 
         {
-            let this = this.clone();
-            button.connect_clicked(move |button| this.launch(button, &[]));
+            let (this, running) = (this.clone(), running.clone());
+            // Open: to its window; otherwise launched.
+            button.connect_clicked(move |button| match running.target(&this.window_names) {
+                Some(window) => running::focus(window),
+                None => this.launch(button, &[]),
+            });
         }
         let right = gtk::GestureClick::builder().button(3).build();
         let anchor = button.downgrade();

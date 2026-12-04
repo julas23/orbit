@@ -4685,12 +4685,14 @@ name = "orbit-dock"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-channel",
  "gio-unix",
  "gtk4",
  "gtk4-layer-shell",
  "log",
  "orbit-app",
  "orbit-common",
+ "serde_json",
 ]
 
 [[package]]

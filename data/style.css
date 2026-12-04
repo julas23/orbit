@@ -644,3 +644,12 @@ window.orbit popover radio { color: @orbit_fg; }
   min-height: 2px;
   border-radius: 1px;
 }
+
+/* A launcher whose application is open (orbit-dock's running.rs). */
+.dock .app .running {
+  min-width: 6px;
+  min-height: 3px;
+  margin-bottom: -1px;
+  border-radius: 2px;
+  background-color: @orbit_accent;
+}
