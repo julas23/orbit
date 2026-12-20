@@ -4,6 +4,13 @@ What is still open across Orbit, in the order we plan to work on it; the
 next steps are §0. Details live in `docs/PLANO-CORE.md` (§7.3, §8, §10),
 `docs/PLANO-PAINEL.md` and `docs/PLANO-DISTRO.md`.
 
+**Orbit 1.0, 2026-12-20:** the workspace at 1.0.0 (4ce284c), every
+package published as 1.0.0+git… (orbit-core from fafb1eb), and the ISO
+`Orbit-Linux_1.0-amd64.iso` (orbit-linux-1.0-20261220-fafb1eb, sha256
+c85c4b54…) on https://rationalazimuth.com/orbit/. Its Live was booted on
+PVE VM 121; the installer and orbit-greet/orbit-login are unchanged since
+0.6a's tested install, and the 1.0 ISO itself was not installed.
+
 ## 0. Next steps: the action plan (2026-11-15)
 
 The services and the new installer, as planned with the user on 2026-11-15:
@@ -894,8 +901,11 @@ nothing while locked, no keys at password prompts (the list is
 and password fields over AT-SPI). Tested end to end in a headless core
 (calculator by clicks, keys and AT-SPI actions; typing with characters off
 the layout; two monitors; a stop halfway through typing; a fake pinentry).
-Not tested yet: the frame drawn on a real screen (screencopy leaves it out),
-Firefox and Qt over AT-SPI, a session reached over SSH on the hp.
+On the 1.0 Live (DRM on virtio-gpu, PVE VM 121): orbit-mcp moved the
+pointer, the frame ran round the screen, Mod+Shift+Escape removed it, refused
+the next calls and sent its notice (after fafb1eb: orbit-core needs
+libnotify-bin, the image had no notify-send). Not tested yet: Firefox and
+Qt over AT-SPI, a session reached over SSH on the hp.
 Open: GTK's AT-SPI positions leave its widgets' margins out (some pixels
 off; `act` does not need them); the system verbs below (settings, media,
 notifications) as tools of their own; the tiers' local model on top.

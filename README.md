@@ -7,23 +7,24 @@ Orbit components — a Wayland compositor, a panel and a dock, and the
 everyday applications around them — designed to look and behave as one.
 It is part of the [JUX](https://github.com/julas23/jux) desktop suite.
 
-> **Status:** alpha, in daily use. **orbit-core** is the only session on the
-> author's machines, taking the screen at boot (DRM/KMS), with several
-> monitors and XWayland for X programs, behind its own login and lock
-> screen (orbit-greet), with switching between users. It hosts the panel,
-> the dock and every application below, all working as alphas, and
-> orbit-aigent, the voice layer for coding agents. **Orbit-Settings**
-> covers every setting of a desktop (network, Bluetooth, sound, power,
-> appearance, input, users, printers, updates, boot and snapshots,
-> accessibility, devices, services). Orbit is packaged as `.deb` and served
-> from its own apt repository, the first step of **Orbit Linux**, the
-> Debian-based distribution built around it: its live ISO (**0.6a**,
-> [download](https://rationalazimuth.com/orbit/)) installs it. Every install
-> has its own firewall (**orbit-firewall**) and a catalogue of services
-> switched on and off from Settings or `orbitctl services`. The remote
-> edition (**orbit-remote-server** with **orbit-local-station**) streams a
-> session to a browser or to stations booted from the network (PCs and a
-> Raspberry Pi 4 have done it), one client at a time.
+> **Status:** **Orbit 1.0** (December 2026), the first final release, in
+> daily use. **orbit-core** is the only session on the author's machines,
+> taking the screen at boot (DRM/KMS), with several monitors and XWayland
+> for X programs, behind its own login and lock screen (orbit-greet), with
+> switching between users. It hosts the panel, the dock and every
+> application below, all working, and orbit-aigent, the voice layer for
+> coding agents. **Orbit-Settings** covers every setting of a desktop
+> (network, Bluetooth, sound, power, appearance, input, users, printers,
+> updates, boot and snapshots, accessibility, devices, services). Orbit is
+> packaged as `.deb` and served from its own apt repository, the first step
+> of **Orbit Linux**, the Debian-based distribution built around it: its
+> live ISO (**1.0**, [download](https://rationalazimuth.com/orbit/))
+> installs it. Every install has its own firewall (**orbit-firewall**) and
+> a catalogue of services switched on and off from Settings or `orbitctl
+> services`. The remote edition (**orbit-remote-server** with
+> **orbit-local-station**) streams a session to a browser or to stations
+> booted from the network (PCs and a Raspberry Pi 4 have done it), one
+> client at a time.
 >
 > **Latest (December 2026):** **Orbit-MCP**, the desktop for an AI agent
 > (Claude Code, or any that speaks MCP) as the Chrome extension gives it a
@@ -110,96 +111,96 @@ version number with its stage: ![Pending](https://img.shields.io/badge/P%20Pendi
 
 | Component | What it is | Progress | Functional | Version |
 | --- | --- | :-: | :-: | :-: |
-| **orbit-core** | The compositor | ![50%](https://img.shields.io/badge/50%25-fee08b) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-greet** | Login and lock screen | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-login** | Sessions on the seat, user switch | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-polkit** | polkit agent | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-prompter** | Keyring prompts | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-run** | Command line (Mod+R) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbitctl** | Commands to the compositor | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-ipc** | i3/sway IPC protocol | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-protocols** | Private Wayland protocols | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![100%](https://img.shields.io/badge/100%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
+| **orbit-core** | The compositor | ![50%](https://img.shields.io/badge/50%25-fee08b) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-greet** | Login and lock screen | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-login** | Sessions on the seat, user switch | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-polkit** | polkit agent | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-prompter** | Keyring prompts | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-run** | Command line (Mod+R) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbitctl** | Commands to the compositor | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-ipc** | i3/sway IPC protocol | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-protocols** | Private Wayland protocols | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![100%](https://img.shields.io/badge/100%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
 
 ### Shell
 
 | Component | What it is | Progress | Functional | Version |
 | --- | --- | :-: | :-: | :-: |
-| **orbit-panel** | The panel | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-dock** | The dock | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-notify** | Notification server | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-settings** | Every setting of the desktop | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![75%](https://img.shields.io/badge/75%25-a6d96a) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-wallpaper** | Video wallpaper | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-common** | Configuration, CSS, backends | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-app** | Shared startup, icons, theme, i18n | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-audio** | Sound as bars (panel, aigent) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-markdown** | Markdown in a GTK text view | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-backend-wayland** | layer-shell backend | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-backend-x11** | X11 backend (EWMH, struts) | ![70%](https://img.shields.io/badge/70%25-d9ef8b) | ![70%](https://img.shields.io/badge/70%25-d9ef8b) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
+| **orbit-panel** | The panel | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-dock** | The dock | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-notify** | Notification server | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-settings** | Every setting of the desktop | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![75%](https://img.shields.io/badge/75%25-a6d96a) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-wallpaper** | Video wallpaper | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-common** | Configuration, CSS, backends | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-app** | Shared startup, icons, theme, i18n | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-audio** | Sound as bars (panel, aigent) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-markdown** | Markdown in a GTK text view | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-backend-wayland** | layer-shell backend | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-backend-x11** | X11 backend (EWMH, struts) | ![70%](https://img.shields.io/badge/70%25-d9ef8b) | ![70%](https://img.shields.io/badge/70%25-d9ef8b) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
 
 ### Panel modules
 
 | Component | What it is | Progress | Functional | Version |
 | --- | --- | :-: | :-: | :-: |
-| `menu` | Application menu | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `windows` | Open windows | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `clock` | Date, time, world clocks | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `calendar` | Month grid, the agenda (iCalendar) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `weather` | Current conditions | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `forecast` | Next days | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `tray` | System tray | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `brightness` | Backlight / DDC | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `volume` | Output volume | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `workspaces` | Areas | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `network` | Connection | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `keyboard` | Layout | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `battery` | Charge | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `session` | Power, log out, session modes | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `notifications` | The bell | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `bluetooth` | Devices | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `monitors` | Monitor layout | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `spectrum` | Audio spectrum, media buttons | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `aigent` | Orbit-Aigent's sphere | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `cpu, ram, gpu, lan` | Graphs | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| `disk` | Usage pie | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
+| `menu` | Application menu | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `windows` | Open windows | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `clock` | Date, time, world clocks | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `calendar` | Month grid, the agenda (iCalendar) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `weather` | Current conditions | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `forecast` | Next days | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `tray` | System tray | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `brightness` | Backlight / DDC | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `volume` | Output volume | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `workspaces` | Areas | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `network` | Connection | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `keyboard` | Layout | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `battery` | Charge | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `session` | Power, log out, session modes | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `notifications` | The bell | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `bluetooth` | Devices | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `monitors` | Monitor layout | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `spectrum` | Audio spectrum, media buttons | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `aigent` | Orbit-Aigent's sphere | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `cpu, ram, gpu, lan` | Graphs | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| `disk` | Usage pie | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
 
 ### Applications
 
 | Component | What it is | Progress | Functional | Version |
 | --- | --- | :-: | :-: | :-: |
-| **orbit-calc** | Calculator | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-clip** | Clipboard history | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-blink** | Screen capture and recording | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-view** | Image viewer | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-read** | PDF, Markdown, text reader | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-play** | Video and audio player | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-edit** | Text and code editor | ![75%](https://img.shields.io/badge/75%25-a6d96a) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-files** | File manager | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-term** | Terminal | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-pathfinder** | Web browser | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-aigent** | Voice layer for coding agents | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-mcp** | The desktop for an AI agent (MCP) | ![60%](https://img.shields.io/badge/60%25-ffffbf) | ![75%](https://img.shields.io/badge/75%25-a6d96a) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-safe** | Passwords and TOTP codes | ![50%](https://img.shields.io/badge/50%25-fee08b) | ![50%](https://img.shields.io/badge/50%25-fee08b) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-monitor** | System monitor | ![60%](https://img.shields.io/badge/60%25-ffffbf) | ![70%](https://img.shields.io/badge/70%25-d9ef8b) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
+| **orbit-calc** | Calculator | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![95%](https://img.shields.io/badge/95%25-1a9850) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-clip** | Clipboard history | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-blink** | Screen capture and recording | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-view** | Image viewer | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-read** | PDF, Markdown, text reader | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-play** | Video and audio player | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-edit** | Text and code editor | ![75%](https://img.shields.io/badge/75%25-a6d96a) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-files** | File manager | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-term** | Terminal | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-pathfinder** | Web browser | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-aigent** | Voice layer for coding agents | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-mcp** | The desktop for an AI agent (MCP) | ![60%](https://img.shields.io/badge/60%25-ffffbf) | ![75%](https://img.shields.io/badge/75%25-a6d96a) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-safe** | Passwords and TOTP codes | ![50%](https://img.shields.io/badge/50%25-fee08b) | ![50%](https://img.shields.io/badge/50%25-fee08b) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-monitor** | System monitor | ![60%](https://img.shields.io/badge/60%25-ffffbf) | ![70%](https://img.shields.io/badge/70%25-d9ef8b) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
 
 ### Orbit Linux
 
 | Component | What it is | Progress | Functional | Version |
 | --- | --- | :-: | :-: | :-: |
-| **Packages (.deb)** | `distro/build-debs.sh`, metapackages, defaults, fonts, Ruffle | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **apt repository** | aptly on the web server, nightly sync | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **Builds** | The debs and the ISO built in Debian 13 containers on a build machine at home (GitHub keeps only the code) | ![60%](https://img.shields.io/badge/60%25-ffffbf) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-firewall** | nftables, incoming dropped, a file per service | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-services** | The services' catalogue, its root helper, `orbitctl services` | ![30%](https://img.shields.io/badge/30%25-fdae61) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-studio** | ArtCraft metapackage | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
+| **Packages (.deb)** | `distro/build-debs.sh`, metapackages, defaults, fonts, Ruffle | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **apt repository** | aptly on the web server, nightly sync | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **Builds** | The debs and the ISO built in Debian 13 containers on a build machine at home (GitHub keeps only the code) | ![60%](https://img.shields.io/badge/60%25-ffffbf) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-firewall** | nftables, incoming dropped, a file per service | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![90%](https://img.shields.io/badge/90%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-services** | The services' catalogue, its root helper, `orbitctl services` | ![30%](https://img.shields.io/badge/30%25-fdae61) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-studio** | ArtCraft metapackage | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
 | **orbit-install** | The installer | ![20%](https://img.shields.io/badge/20%25-f46d43) | ![10%](https://img.shields.io/badge/10%25-d73027) | ![0.0.0 P](https://img.shields.io/badge/0.0.0%20P-ffffff) |
-| **ISO** | Live ISO that installs (debian-installer), systemd-boot + UKIs, btrfs, encrypted /home, Plymouth; 0.6a published | ![70%](https://img.shields.io/badge/70%25-d9ef8b) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
+| **ISO** | Live ISO that installs (debian-installer), systemd-boot + UKIs, btrfs, encrypted /home, Plymouth; 1.0 published | ![70%](https://img.shields.io/badge/70%25-d9ef8b) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
 
 ### Remote edition
 
 | Component | What it is | Progress | Functional | Version |
 | --- | --- | :-: | :-: | :-: |
-| **orbit-remote-server** | orbit-core's sharing layer: the session streamed (Rust + Slint), one client at a time; x264 where the GPU does not encode | ![45%](https://img.shields.io/badge/45%25-fee08b) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
-| **orbit-local-station** | The station: the server's session on a console, booted over the network (LTSP), x86 and Raspberry Pi 4; the link's numbers over the video | ![55%](https://img.shields.io/badge/55%25-fee08b) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
+| **orbit-remote-server** | orbit-core's sharing layer: the session streamed (Rust + Slint), one client at a time; x264 where the GPU does not encode | ![45%](https://img.shields.io/badge/45%25-fee08b) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
+| **orbit-local-station** | The station: the server's session on a console, booted over the network (LTSP), x86 and Raspberry Pi 4; the link's numbers over the video | ![55%](https://img.shields.io/badge/55%25-fee08b) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![1.0.0 S](https://img.shields.io/badge/1.0.0%20S-4c1) |
 
 ## Principles
 
@@ -986,7 +987,7 @@ Debian's. The plan (in Portuguese) is in
   120 GB, optionally encrypted (LUKS2, opened by the user's password at
   login, with a recovery key). The keyboard is asked (Brazilian offered
   from the language) and kept as the first layout after the install. The
-  current ISO, **Orbit Linux 0.6a**, is at
+  current ISO, **Orbit Linux 1.0**, is at
   https://rationalazimuth.com/orbit/ with its checksum.
 - **An existing `/home` is never erased:** one found before partitioning (a
   filesystem, an LVM or LUKS volume, or a btrfs home subvolume) is kept as
