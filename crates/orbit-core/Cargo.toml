@@ -13,7 +13,7 @@ maintainer = "Juliano <julianoas@gmail.com>"
 section = "x11"
 priority = "optional"
 extended-description = "Orbit-Core: the Wayland compositor of the Orbit desktop. Part of the Orbit desktop (https://github.com/julas23/orbit)."
-depends = "$auto"
+depends = "$auto, libnotify-bin"
 recommends = "xwayland, orbit-panel, orbit-dock, orbit-notify, orbitctl"
 assets = [
     ["target/release/orbit-core", "usr/bin/", "755"],
