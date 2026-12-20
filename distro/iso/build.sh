@@ -24,6 +24,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 OUTDIR="$(mkdir -p "${1:-out}" && cd "${1:-out}" && pwd)"
 WORK="${ORBIT_ISO_WORK:-/srv/orbit-iso}"
 VERSION="$(git -C "$HERE" describe --always --dirty 2>/dev/null || echo unknown)"
+# The release, as orbit-release says it: the workspace's major.minor (1.0).
+RELEASE="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\([0-9]*\.[0-9]*\).*"/\1/p' "$HERE/../../Cargo.toml")"
 
 mkdir -p "$WORK"
 rsync -a --delete --exclude /cache --exclude /chroot --exclude /binary \
@@ -82,7 +84,7 @@ fi
 lb clean >/dev/null 2>&1 || true
 lb config >/dev/null
 lb build
-OUT="$OUTDIR/orbit-linux-$(date +%Y%m%d)-$VERSION-amd64.iso"
+OUT="$OUTDIR/orbit-linux-${RELEASE:-unknown}-$(date +%Y%m%d)-$VERSION-amd64.iso"
 mv live-image-amd64.hybrid.iso "$OUT"
 (cd "$OUTDIR" && sha256sum "${OUT##*/}" > "${OUT##*/}.sha256")
 ls -la "$OUT"
