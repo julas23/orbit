@@ -4811,6 +4811,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "orbit-mcp"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64",
+ "orbit-ipc",
+ "png",
+ "rustix 1.1.5",
+ "serde",
+ "serde_json",
+ "wayland-client",
+ "wayland-protocols-misc",
+ "wayland-protocols-wlr",
+ "xkbcommon",
+ "zbus",
+]
+
+[[package]]
 name = "orbit-monitor"
 version = "0.1.0"
 dependencies = [

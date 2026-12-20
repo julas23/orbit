@@ -1367,6 +1367,7 @@ settings-keys-do-focus-prev = The previous window
 settings-keys-do-presentation = Presentation mode on or off
 settings-keys-do-record = Starts or stops recording the screen
 settings-keys-do-focus-mode = Focus mode on or off
+settings-keys-do-agent = Stops the AI agent, or lets it act again
 settings-keys-do-focus = The window { $direction }
 settings-keys-do-move = Move the window { $direction }
 settings-keys-do-area = The area { $direction }

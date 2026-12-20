@@ -9,6 +9,7 @@
 //! The socket is `$ORBIT_SOCK` under Orbit-Core, `$SWAYSOCK` under sway (the
 //! core exports all three names).
 
+pub mod agent;
 pub mod keys;
 
 use std::{
@@ -58,6 +59,9 @@ pub const EVENTS: &[(&str, u32)] = &[
     ("lock", EVENT | 0x16),
     // Orbit's own: the session mode changed ({"change": "presentation"}).
     ("session_mode", EVENT | 0x17),
+    // Orbit's own: the user stopped the agent, or let it act again
+    // ({"change": "stopped" | "allowed"}).
+    ("agent", EVENT | 0x18),
 ];
 
 /// The type of the event called `name`.

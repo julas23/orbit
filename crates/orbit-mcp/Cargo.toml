@@ -1,0 +1,36 @@
+[package]
+name = "orbit-mcp"
+description = "Orbit-MCP: the desktop for an AI agent, over MCP — the screens, the pointer and keyboard, the windows, what is in them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[package.metadata.deb]
+maintainer = "Juliano <julianoas@gmail.com>"
+section = "utils"
+priority = "optional"
+extended-description = "Orbit-MCP: an MCP server that lets an AI agent (Claude Code, or any other that speaks MCP) use the Orbit desktop as the Chrome extension lets it use a browser. It sees the screens, moves the pointer, clicks, types and presses keys, lists and arranges the windows, opens applications, files and addresses, reads what a window holds through the accessibility tree (AT-SPI) and acts on it. While the agent acts an orange frame runs round the screens; Mod+Shift+Escape stops it at once; nothing reaches a locked session or a password prompt. Part of the Orbit desktop (https://github.com/julas23/orbit)."
+depends = "$auto, wl-clipboard, libglib2.0-bin"
+recommends = "at-spi2-core"
+assets = [
+    ["target/release/orbit-mcp", "usr/bin/", "755"],
+]
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+orbit-ipc.workspace = true
+wayland-client.workspace = true
+wayland-protocols-wlr.workspace = true
+wayland-protocols-misc.workspace = true
+rustix.workspace = true
+zbus.workspace = true
+# The seat's keymap, to type characters with the keys that make them.
+xkbcommon = "0.9"
+# Screenshots as PNG, in the MCP reply as base64.
+png = "0.18"
+base64 = "0.23"

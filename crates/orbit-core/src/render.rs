@@ -74,7 +74,7 @@ render_elements! {
 
 /// What the screen shows of `output`: its elements (`output_elements`),
 /// grown around the pointer while the magnifier is on, under the visual
-/// bell's flash (`a11y`).
+/// bell's flash (`a11y`) and the agent's frame (`agent`).
 pub fn frame_elements(
     state: &mut Orbit,
     output: &Output,
@@ -88,6 +88,9 @@ pub fn frame_elements(
     let scale = Scale::from(output.current_scale().fractional_scale());
     let mut frame = Vec::with_capacity(elements.len() + 1);
     let size = geo.size.to_physical_precise_round(scale);
+    // The agent's frame (`agent`), over everything but kept out of screen
+    // copies, which draw `output_elements`.
+    frame.extend(state.agent_frame(output, size).into_iter().map(FrameElement::Bell));
     if let Some(flash) = state.bell_element(output, size) {
         frame.push(FrameElement::Bell(flash));
     }

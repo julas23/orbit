@@ -103,6 +103,7 @@ fn describe(command: &str) -> String {
         "session_mode toggle presentation" => "settings-keys-do-presentation",
         "exec orbit-blink record" => "settings-keys-do-record",
         "session_mode toggle focus" => "settings-keys-do-focus-mode",
+        "agent toggle" => "settings-keys-do-agent",
         _ => "",
     };
     if !id.is_empty() {

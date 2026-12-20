@@ -182,6 +182,8 @@ pub struct Orbit {
     pub devices: Vec<smithay::reexports::input::Device>,
     /// Sticky, slow and bounce keys, mouse keys, the magnifier (`a11y`).
     pub a11y: crate::a11y::A11y,
+    /// The agent's hands, through orbit-mcp (`agent`).
+    pub agent: crate::agent::Agent,
 }
 
 impl Orbit {
@@ -216,12 +218,17 @@ impl Orbit {
         crate::greet::init(&dh);
         // Orbit-Blink, grim: screenshots (`screencopy`).
         crate::screencopy::init(&dh);
-        // orbit-remote-server: the remote mouse and keys (`input`).
+        // orbit-remote-server: the remote mouse and keys; orbit-mcp: the
+        // agent's (`input`, `agent`).
         let handle = dh.clone();
-        VirtualPointerManagerState::new::<Self, _>(&dh, move |client| crate::input::remote_server(&handle, client));
+        VirtualPointerManagerState::new::<Self, _>(&dh, move |client| {
+            crate::input::remote_server(&handle, client) || crate::input::agent(&handle, client)
+        });
         let handle = dh.clone();
         VirtualKeyboardManagerState::new::<Self, _>(&dh, move |client| {
-            crate::input::remote_server(&handle, client) || crate::input::on_screen_keyboard(&handle, client)
+            crate::input::remote_server(&handle, client)
+                || crate::input::on_screen_keyboard(&handle, client)
+                || crate::input::agent(&handle, client)
         });
         let session_lock_state = crate::session_lock::init(&dh);
         // A program's bell: the visual bell, when on (`a11y`).
@@ -323,6 +330,7 @@ impl Orbit {
             left_ping,
             devices: Vec::new(),
             a11y,
+            agent: Default::default(),
         }
     }
 

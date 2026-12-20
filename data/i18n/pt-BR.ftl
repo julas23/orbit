@@ -1359,6 +1359,7 @@ settings-keys-do-focus-prev = A janela anterior
 settings-keys-do-presentation = Liga ou desliga o modo apresentação
 settings-keys-do-record = Começa ou termina a gravação da tela
 settings-keys-do-focus-mode = Liga ou desliga o modo foco
+settings-keys-do-agent = Para o agente de IA, ou o deixa agir de novo
 settings-keys-do-focus = A janela { $direction }
 settings-keys-do-move = Mover a janela { $direction }
 settings-keys-do-area = A área { $direction }

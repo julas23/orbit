@@ -881,6 +881,25 @@ Related, not merged: the long-term HAL/text-interface vision
    mouse stay complete: voice first, never voice only (noise, meetings,
    accessibility).
 
+**Done 2026-12-20: `orbit-mcp`, the agent's eyes and hands** (README,
+"Orbit-MCP"). The desktop as the Chrome extension gives a browser:
+screenshots (wlr-screencopy, scaled to what the model reads whole), a
+virtual pointer on each monitor and a virtual keyboard typing with the
+active layout's keys, the windows through the IPC, applications by name,
+the clipboard, and AT-SPI's tree read and acted on (`read_window`, `act`).
+The guard is orbit-core's (`agent.rs`): an orange frame while it acts,
+Mod+Shift+Escape (`agent toggle`) stops it and drops its input at once,
+nothing while locked, no keys at password prompts (the list is
+`orbit_ipc::agent`, shared with orbit-mcp, which also refuses those windows
+and password fields over AT-SPI). Tested end to end in a headless core
+(calculator by clicks, keys and AT-SPI actions; typing with characters off
+the layout; two monitors; a stop halfway through typing; a fake pinentry).
+Not tested yet: the frame drawn on a real screen (screencopy leaves it out),
+Firefox and Qt over AT-SPI, a session reached over SSH on the hp.
+Open: GTK's AT-SPI positions leave its widgets' margins out (some pixels
+off; `act` does not need them); the system verbs below (settings, media,
+notifications) as tools of their own; the tiers' local model on top.
+
 **Phases:**
 
 - [ ] Phase 1: `orbit-mcp` with ~20 `read` and `reversible` tools over the

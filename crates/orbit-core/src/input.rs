@@ -840,6 +840,19 @@ impl Orbit {
 
 impl VirtualPointerHandler for Orbit {
     fn process_virtual_pointer_event(&mut self, event: InputEvent<VirtualPointerBackend>) {
+        // The agent's, only while it may act (`agent`); a release always.
+        let (client, release) = match &event {
+            InputEvent::PointerMotion { event } => (Event::device(event).client(), false),
+            InputEvent::PointerMotionAbsolute { event } => (Event::device(event).client(), false),
+            InputEvent::PointerAxis { event } => (Event::device(event).client(), false),
+            InputEvent::PointerButton { event } => {
+                (Event::device(event).client(), event.state() == ButtonState::Released)
+            }
+            _ => (None, false),
+        };
+        if !self.agent_passes(client, false, release) {
+            return;
+        }
         // Absolute, over the monitor the pointer was made for, if one.
         if let InputEvent::PointerMotionAbsolute { event } = &event
             && let Some(output) = event.device().output()
@@ -861,6 +874,10 @@ impl VirtualKeyboardHandler for Orbit {
             let device = Event::device(&event);
             if device.keymap().is_some() {
                 tracing::debug!("a virtual keyboard's own keymap: its keys are read with the seat's");
+            }
+            let release = event.state() == KeyState::Released;
+            if !self.agent_passes(device.client(), true, release) {
+                return;
             }
             self.touched();
             self.key::<VirtualKeyboardBackend>(event, device.source(), true);
@@ -889,6 +906,18 @@ pub fn remote_server(
         );
     }
     allowed
+}
+
+/// Whether `client` is orbit-mcp, the agent's hands (`agent`): by its
+/// program, as for orbit-remote-server.
+pub fn agent(dh: &smithay::reexports::wayland_server::DisplayHandle, client: &smithay::reexports::wayland_server::Client) -> bool {
+    let Ok(credentials) = client.get_credentials(dh) else {
+        return false;
+    };
+    std::fs::read_link(format!("/proc/{}/exe", credentials.pid))
+        .ok()
+        .and_then(|exe| exe.file_name().map(|n| n.to_string_lossy().into_owned()))
+        .is_some_and(|name| name == "orbit-mcp" || name == "orbit-mcp (deleted)")
 }
 
 /// Marks an on-screen keyboard's layer surface (its surface's data map):

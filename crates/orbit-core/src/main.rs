@@ -27,6 +27,7 @@
 //! project, file, commit and licence (PLANO-CORE §9).
 
 mod a11y;
+mod agent;
 mod astro;
 mod cards;
 mod command;

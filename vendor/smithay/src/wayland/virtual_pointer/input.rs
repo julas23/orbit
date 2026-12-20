@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use wayland_protocols_wlr::virtual_pointer::v1::server::zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1;
-use wayland_server::Resource;
+use wayland_server::{Client, Resource};
 use wayland_server::protocol::wl_seat::WlSeat;
 
 use crate::backend::input::{self, Axis, AxisSource, InputBackend, InputTime, UnusedEvent};
@@ -90,6 +90,11 @@ impl VirtualPointerDevice {
     /// keep a removed output alive.
     pub fn output(&self) -> Option<Output> {
         self.data.output.as_ref().and_then(WeakOutput::upgrade)
+    }
+
+    /// The client that created this virtual pointer, if it's still alive.
+    pub fn client(&self) -> Option<Client> {
+        self.pointer.client()
     }
 }
 

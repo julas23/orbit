@@ -25,7 +25,11 @@ It is part of the [JUX](https://github.com/julas23/jux) desktop suite.
 > session to a browser or to stations booted from the network (PCs and a
 > Raspberry Pi 4 have done it), one client at a time.
 >
-> **Latest (December 2026):** a system monitor (**Orbit-Monitor**),
+> **Latest (December 2026):** **Orbit-MCP**, the desktop for an AI agent
+> (Claude Code, or any that speaks MCP) as the Chrome extension gives it a
+> browser: it sees the screens, clicks, types, arranges the windows and
+> reads them through their accessibility tree, behind an orange frame the
+> user stops with Mod+Shift+Escape. Also a system monitor (**Orbit-Monitor**),
 > recording the screen as video (Orbit-Blink), presentation and focus
 > modes for the session, `orbitctl health`, the panel and the dock
 > restarted when they crash, the installed applications found by a few
@@ -65,6 +69,7 @@ It is part of the [JUX](https://github.com/julas23/jux) desktop suite.
 | **orbit-firewall**, **orbit-services** | Incoming connections dropped on every install (nftables, the `inet orbit` table only); the catalogue of services, switched on, off and removed through a small root helper under polkit; `orbitctl services` in a terminal | **working** |
 | **orbit-wallpaper** | A video or an animated GIF as the wallpaper of every monitor, decoded on the GPU, paused when it cannot be seen | **working** |
 | **orbit-aigent** | Voice layer for coding agents (Claude Code; Codex CLI, Gemini CLI, OpenCode and Kimi Code to come): a wake word, Whisper (speech-to-text), Piper (text-to-speech), a local voice (Gemma 3 in llama.cpp) for conversation, spoken confirmation of changes, the desktop's context with each request, answer profiles; the panel's sphere | **working** |
+| **orbit-mcp** | The desktop for an AI agent over MCP (Claude Code, or any MCP client), as the Chrome extension gives it a browser: screenshots, the pointer and the keyboard, the windows, applications, what a window holds through its accessibility tree; an orange frame while it acts, Mod+Shift+Escape to stop it, nothing at a locked screen or a password prompt | **working** |
 | **orbit-clip** | Clipboard history for Wayland and XWayland: text and images, search | **working** |
 | **orbit-blink** | Screen capture: the whole screen, the current window or a selected area; recording the screen as video (Mod+Alt+R) | **working** |
 | **orbit-monitor** | System monitor: what runs, grouped by application, with its processor and memory use; ending a program | **working** |
@@ -172,6 +177,7 @@ version number with its stage: ![Pending](https://img.shields.io/badge/P%20Pendi
 | **orbit-term** | Terminal | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
 | **orbit-pathfinder** | Web browser | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![85%](https://img.shields.io/badge/85%25-66bd63) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
 | **orbit-aigent** | Voice layer for coding agents | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![80%](https://img.shields.io/badge/80%25-a6d96a) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
+| **orbit-mcp** | The desktop for an AI agent (MCP) | ![60%](https://img.shields.io/badge/60%25-ffffbf) | ![75%](https://img.shields.io/badge/75%25-a6d96a) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
 | **orbit-safe** | Passwords and TOTP codes | ![50%](https://img.shields.io/badge/50%25-fee08b) | ![50%](https://img.shields.io/badge/50%25-fee08b) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
 | **orbit-monitor** | System monitor | ![60%](https://img.shields.io/badge/60%25-ffffbf) | ![70%](https://img.shields.io/badge/70%25-d9ef8b) | ![0.1.0 A](https://img.shields.io/badge/0.1.0%20A-007ec6) |
 
@@ -239,6 +245,7 @@ removes one); the defaults, Mod being the Super key:
 | Mod+Alt+P | presentation mode | Mod+Alt+F | focus mode |
 | Mod+Alt+R | record the screen (again: stop) | Mod+Shift+E | end the session |
 | Mod+Alt+8, Mod+Alt+= / − | magnifier: on or off, in, out | Mod+Alt+S | screen reader |
+| Mod+Shift+Escape | stop the AI agent (again: let it act) | | |
 
 Each monitor can be placed, turned and scaled (fractions too) in
 `core.yaml`'s `outputs:`, or for the session by wlr-randr, kanshi and the
@@ -284,8 +291,9 @@ foreign-toplevel (Waybar's taskbar, nwg-dock), wlr-gamma-control (night
 light: gammastep, wlsunset), ext-idle-notify (swayidle), idle-inhibit,
 ext-session-lock (swaylock, hyprlock: the core's own lock, with their
 surfaces in the greet's place), wlr-screencopy (grim, Orbit-Blink),
-wlr-data-control (clipboard managers), virtual keyboard and pointer (wtype,
-wayvnc), xdg-activation, fractional-scale, cursor-shape,
+wlr-data-control (clipboard managers), virtual keyboard and pointer (given
+only to orbit-remote-server, orbit-mcp and the on-screen keyboards wvkbd and
+squeekboard), xdg-activation, fractional-scale, cursor-shape,
 pointer-constraints and relative-pointer (games, Blender),
 keyboard-shortcuts-inhibit (VMs, remote desktops), text-input-v3 and
 input-method-v2 (fcitx5, ibus) — with no input method running, the core
@@ -807,6 +815,53 @@ cancels.
 - **The panel's `aigent` module** shows it as a sphere: white waiting, red
   listening, yellow speaking, its edge moving with the sound.
 
+## Orbit-MCP
+
+The desktop for an AI agent: an MCP server that lets Claude Code, or any
+agent that speaks MCP, use Orbit as the Chrome extension lets it use a
+browser. Add it once:
+
+```sh
+claude mcp add --scope user orbit -- orbit-mcp
+claude mcp add orbit -- ssh HOST orbit-mcp      # another machine's desktop
+```
+
+From a console or over SSH, with no session in its environment, it finds
+the user's running orbit-core, its Wayland display and its session bus by
+itself. Its tools:
+
+| Tool | What it does |
+| --- | --- |
+| `desktop` | The monitors, the workspaces and every window (id, application, title, place, focus) |
+| `screenshot`, `zoom` | A monitor or one window, scaled to what the model reads whole; a part at full detail. Its pixels are the coordinates of the next actions |
+| `click`, `move`, `drag`, `scroll` | The pointer, at a point of the last screenshot (a virtual pointer on each monitor) |
+| `type`, `key` | Text as the keyboard types it, with the keys of the active layout (what the layout has no key for goes through the clipboard, which is then put back); combinations such as `ctrl+l`, `super+2` |
+| `read_window`, `act` | What a window holds, from its accessibility tree (AT-SPI): each element with a reference, role, name, value and state; `click`, `focus` or `set_text` on a reference |
+| `command` | orbit-core's commands: focus, move, close, fullscreen, workspaces |
+| `open` | An application by name (`calculadora`, `files`, `firefox`), with a file or an address; or a file or an address alone |
+| `clipboard`, `wait` | Read or set the clipboard; wait for something to finish |
+
+The user stays in charge, by orbit-core and not by the agent's good will
+(`crates/orbit-core/src/agent.rs`):
+
+- **An orange frame** runs round every monitor while the agent acts, and
+  for four seconds after. Screenshots leave it out.
+- **Mod+Shift+Escape** stops the agent at once: orbit-core drops its
+  pointer and keys from then on (also halfway through a `type`), and every
+  tool answers that the user stopped it, so it asks. The same keys let it
+  act again. `orbitctl agent stop|allow`, too.
+- **Nothing while locked**, and **no keys at a password prompt**: orbit-core
+  holds back the agent's keys while the keyboard is on the greet, a polkit
+  or keyring prompt, pinentry, ssh-askpass or Orbit-Safe; orbit-mcp also
+  refuses to read such a window or write into a password field through the
+  accessibility tree.
+- Releases always go through, so a key or a button is never left down.
+
+The tree's positions are the application's: GTK leaves its margins out,
+so they can be some pixels off; acting on a reference needs no position.
+Chromium and Electron answer on the accessibility bus only with
+`--force-renderer-accessibility`.
+
 ## Building and running
 
 **From packages.** Orbit is packaged as `.deb` (`distro/build-debs.sh`) and
@@ -1131,6 +1186,7 @@ follow the locale.
 | `orbit-wallpaper` | The video wallpaper |
 | `orbit-safe` | The passwords and one-time codes |
 | `orbit-aigent` | The voice layer for coding agents |
+| `orbit-mcp` | The desktop for an AI agent, over MCP |
 | `orbit-audio` | Sound as bars, shared by the panel's spectrum and Orbit-Aigent |
 | `orbit-markdown` | Markdown laid out in a GTK text view, for Orbit-Read |
 | `orbit-remote-server` | The session shared over the network |

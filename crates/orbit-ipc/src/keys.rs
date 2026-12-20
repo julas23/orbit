@@ -76,4 +76,6 @@ pub const DEFAULT: &[(&str, &str)] = &[
     ("Mod+Alt+F", "session_mode toggle focus"),
     // Orbit-Blink: recording the screen starts, and the same keys stop it.
     ("Mod+Alt+R", "exec orbit-blink record"),
+    // The agent (orbit-mcp): stopped at once, and let act again.
+    ("Mod+Shift+Escape", "agent toggle"),
 ];
