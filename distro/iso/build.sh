@@ -11,6 +11,8 @@
 # The work happens in a copy of distro/iso, in ORBIT_ISO_WORK
 # (/srv/orbit-iso by default), where live-build's cache of packages stays
 # between builds on the same machine.
+# ORBIT_ISO_DEBS=path/to/debs puts these packages in the image, over the
+# repository's: a release tried before it is published.
 # ORBIT_ISO_SSH_KEY=path/to/key.pub makes a debugging image: openssh-server
 # and that key for the live user. Never for an image handed to anyone.
 # ORBIT_ISO_TEST=1 makes an image whose installer asks nothing: user teste,
@@ -42,6 +44,10 @@ install -m 644 "$INSTALL/steps.sh" config/archives/orbit.key.chroot "$LIB/"
 mv "$LIB/orbit.key.chroot" "$LIB/orbit-archive-keyring.gpg"
 install -m 755 "$INSTALL/orbit-install-backend" "$LIB/"
 
+if [ -n "${ORBIT_ISO_DEBS:-}" ]; then
+	mkdir -p config/packages.chroot
+	cp "$ORBIT_ISO_DEBS"/*_amd64.deb "$ORBIT_ISO_DEBS"/*_all.deb config/packages.chroot/
+fi
 if [ -n "${ORBIT_ISO_SSH_KEY:-}" ]; then
 	mkdir -p config/includes.chroot_after_packages/etc/skel/.ssh
 	install -m 600 "$ORBIT_ISO_SSH_KEY" config/includes.chroot_after_packages/etc/skel/.ssh/authorized_keys
