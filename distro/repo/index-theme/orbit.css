@@ -123,6 +123,12 @@ body > pre { font: 13px/1.9 var(--mono); margin: 12px 24px; overflow-x: auto; }
 .o-apt .o-apt-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .o-apt .o-btn { padding: 7px 12px; font-size: 13px; }
 
+.o-promise { border-top: 3px solid var(--accent); padding: 24px 22px 18px; }
+.o-promise h2 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; margin: 0 0 16px; }
+.o-points { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px 24px; }
+.o-promise h3 { font-size: 15px; margin: 0 0 4px; }
+.o-promise .o-more { margin-top: 14px; }
+
 .o-feat code { font: 12.5px/1.5 var(--mono); color: var(--text); }
 .o-feat p { margin-bottom: 10px; }
 .o-feat details { border-top: 1px solid var(--line); }

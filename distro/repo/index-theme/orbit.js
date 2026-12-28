@@ -188,6 +188,17 @@
     ]]
   ];
 
+  function promiseCard() {
+    var points = [
+      ["No data held hostage", "Your files on your disk, your settings in plain text, your passwords in your own keyring. No account, no cloud, no lock-in."],
+      ["No tracking", "No advertising identifier, no profile of you. The browser blocks ads and trackers."],
+      ["No telemetry", "Orbit sends no usage statistics and no crash reports. It is free software: read the code and check."]
+    ];
+    return '<div class="o-card o-promise"><h2>Your computer, yours again.</h2><div class="o-points">' +
+      points.map(function (p) { return "<div><h3>" + esc(p[0]) + "</h3><p>" + esc(p[1]) + "</p></div>"; }).join("") +
+      '</div><p class="o-more"><a href="https://github.com/julas23/orbit#your-computer-yours-again">What does go out, and when</a></p></div>';
+  }
+
   function featureCard() {
     return '<div class="o-card o-feat"><h2>What Orbit ' + VERSION + " does</h2>" +
       "<p>Already on Orbit? <code>sudo apt update &amp;&amp; sudo apt full-upgrade</code> brings " + VERSION + ". " +
@@ -356,6 +367,7 @@
           '<div><p class="o-name">Orbit Linux <span>· downloads</span></p>' +
           '<p class="o-sub">Live ISO and the apt repository of the Orbit desktop</p></div></header>' +
         '<nav class="o-crumbs">' + crumbs(path) + "</nav>" +
+        (top ? promiseCard() : "") +
         isos.map(function (e) {
           var sum = names[e.name + ".sha256"];
           return isoCard(e, sum ? sum.href : null);

@@ -7,6 +7,30 @@ Orbit components — a Wayland compositor, a panel and a dock, and the
 everyday applications around them — designed to look and behave as one.
 It is part of the [JUX](https://github.com/julas23/jux) desktop suite.
 
+## Your computer, yours again
+
+**No data held hostage. No tracking. No telemetry.**
+
+- **Your data is yours.** Files stay on your disk, settings in plain YAML,
+  passwords in your own keyring. No account to create, no cloud to depend
+  on, nothing locked in a format only Orbit reads: leave whenever you like,
+  and take everything with you.
+- **Nobody watches.** No usage statistics, no advertising identifier, no
+  crash report sent behind your back. There is no Orbit server that learns
+  what you do. Orbit-Pathfinder blocks ads and trackers and strips tracking
+  parameters from links.
+- **You decide.** Updates come when you ask for them or as you set them,
+  and an AI agent does only what you allow, with a key that stops it.
+- **You can check.** All of Orbit is free software (GPL): the code is here.
+
+What does go out is what you use: updates from the apt repository, the
+weather (Open-Meteo, and wttr.in to find the place from your address unless
+you set one), the live Earth wallpaper's clouds, the browser's block lists,
+and the AI agent, calendars and services you connect. Applications of
+others, such as Firefox, follow their own makers' policies.
+
+## Status
+
 > **Status:** **Orbit 1.2** (December 2026), in daily use. **orbit-core** is the only session on the author's machines,
 > taking the screen at boot (DRM/KMS), with several monitors and XWayland
 > for X programs, behind its own login and lock screen (orbit-greet), with
