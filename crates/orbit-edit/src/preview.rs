@@ -29,7 +29,7 @@ impl Preview {
             .child(&view)
             .hexpand(true)
             .vexpand(true)
-            .hscrollbar_policy(gtk::PolicyType::Never)
+            .hscrollbar_policy(gtk::PolicyType::Automatic)
             .width_request(300)
             .build();
         Rc::new(Self {

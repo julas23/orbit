@@ -67,7 +67,10 @@ impl TextDoc {
         let scroll = |child: &gtk::TextView| {
             gtk::ScrolledWindow::builder()
                 .child(child)
-                .hscrollbar_policy(gtk::PolicyType::Never)
+                // Never `Never`: a table wider than the page would widen
+                // the window, whose new width widens the margins, and so on
+                // until the window is too large to exist.
+                .hscrollbar_policy(gtk::PolicyType::Automatic)
                 .hexpand(true)
                 .vexpand(true)
                 .build()

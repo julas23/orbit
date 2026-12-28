@@ -130,9 +130,9 @@ impl Page {
             self.content.append(&self.mine(&me));
         }
         self.content.append(&self.people(&people));
-        self.content.append(&self.groups(&people));
         let domain = domain::current();
         self.content.append(&self.domain(domain.as_ref()));
+        self.content.append(&self.groups(&people));
         // In a domain the machine asks for a name at boot.
         if domain.is_none()
             && let Some(boot) = self.boot(&people)

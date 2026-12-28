@@ -339,6 +339,7 @@ impl<'a> Writer<'a> {
             .row_spacing(0)
             .css_classes(["md-table"])
             .build();
+        let widest = column_width(rows);
         for (r, row) in rows.iter().enumerate() {
             for (c, cell) in row.iter().enumerate() {
                 let mut classes = vec!["cell"];
@@ -351,8 +352,8 @@ impl<'a> Writer<'a> {
                     .wrap(true)
                     // A wrapping label asks for its narrowest; a cell asks
                     // for its text's width, up to a limit.
-                    .width_chars(cell.chars().count().min(40) as i32)
-                    .max_width_chars(40)
+                    .width_chars(cell.chars().count().min(widest) as i32)
+                    .max_width_chars(widest as i32)
                     .selectable(true)
                     .css_classes(classes)
                     .build();
@@ -389,6 +390,17 @@ pub fn indent(buffer: &gtk::TextBuffer, margin: i32) {
     for depth in 1..=6 {
         set(&format!("list{depth}"), 25 * depth, None);
     }
+}
+
+/// The most characters a column of the table asks for: 40, or fewer where
+/// the columns together would be wider than a page of text.
+fn column_width(rows: &[Vec<String>]) -> usize {
+    const PAGE: usize = 80;
+    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+    let widths: Vec<usize> = (0..columns)
+        .map(|c| rows.iter().filter_map(|r| r.get(c)).map(|t| t.chars().count()).max().unwrap_or(0))
+        .collect();
+    (10..=40).rev().find(|most| widths.iter().map(|w| w.min(most)).sum::<usize>() <= PAGE).unwrap_or(10)
 }
 
 fn create_tags(buffer: &gtk::TextBuffer) {
@@ -515,6 +527,16 @@ pub fn slug(heading: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_wide_table_narrows_its_columns() {
+        let row = |cells: &[usize]| cells.iter().map(|n| "x".repeat(*n)).collect::<Vec<_>>();
+        assert_eq!(column_width(&[row(&[8, 200])]), 40);
+        assert_eq!(column_width(&[row(&[10, 60, 60]), row(&[4, 9])]), 35);
+        assert_eq!(column_width(&[row(&[60, 60, 60])]), 26);
+        assert_eq!(column_width(&[row(&[60; 20])]), 10);
+        assert_eq!(column_width(&[]), 40);
+    }
 
     #[test]
     fn slugs_like_github() {

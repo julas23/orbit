@@ -142,6 +142,13 @@ pub fn page() -> gtk::Widget {
         .spacing(20)
         .css_classes(["page"])
         .build();
+    // Without an adapter (a virtual machine) bluetoothd does not start, and
+    // each call to it would hold the whole window for D-Bus' 25 seconds.
+    let adapter = std::path::Path::new("/sys/class/bluetooth").is_dir();
+    if !adapter {
+        body.append(&dim(&tr("settings-bt-no-adapter")));
+        return body.upcast();
+    }
     let Some(bus) = bus() else {
         body.append(&dim(&tr("settings-bt-unavailable")));
         return body.upcast();

@@ -858,6 +858,14 @@ The user stays in charge, by orbit-core and not by the agent's good will
   accessibility tree.
 - Releases always go through, so a key or a button is never left down.
 
+What an agent may do is chosen in Orbit-Settings, **AI agents**: seeing
+the screen, the pointer and the keyboard, opening applications and
+arranging the windows, the clipboard, or nothing at all
+(`~/.config/orbit/mcp.yaml`, read at every action). The same page
+connects Claude Code and Codex. These choices bind an agent that comes
+through Orbit-MCP; a program that runs as the user can still do what the
+user can.
+
 The tree's positions are the application's: GTK leaves its margins out,
 so they can be some pixels off; acting on a reference needs no position.
 Chromium and Electron answer on the accessibility bus only with
