@@ -12,7 +12,7 @@
 # (/srv/orbit-iso by default), where live-build's cache of packages stays
 # between builds on the same machine.
 # ORBIT_ISO_DEBS=path/to/debs puts these packages in the image, over the
-# repository's: a release tried before it is published.
+# repository's: a release tried before it is published (those it needs).
 # ORBIT_ISO_SSH_KEY=path/to/key.pub makes a debugging image: openssh-server
 # and that key for the live user. Never for an image handed to anyone.
 # ORBIT_ISO_TEST=1 makes an image whose installer asks nothing: user teste,
@@ -46,7 +46,20 @@ install -m 755 "$INSTALL/orbit-install-backend" "$LIB/"
 
 if [ -n "${ORBIT_ISO_DEBS:-}" ]; then
 	mkdir -p config/packages.chroot
-	cp "$ORBIT_ISO_DEBS"/*_amd64.deb "$ORBIT_ISO_DEBS"/*_all.deb config/packages.chroot/
+	# live-build installs every package it is given: only those the image
+	# asks for, and what they bring in, from its package lists on.
+	want=$(cat config/package-lists/*.list.chroot | sed 's/#.*//')
+	while [ -n "$want" ]; do
+		next=
+		for name in $want; do
+			for deb in "$ORBIT_ISO_DEBS/$name"_*_amd64.deb "$ORBIT_ISO_DEBS/$name"_*_all.deb; do
+				[ -e "$deb" ] && [ ! -e "config/packages.chroot/${deb##*/}" ] || continue
+				cp "$deb" config/packages.chroot/
+				next="$next $(dpkg-deb -f "$deb" Pre-Depends Depends Recommends | sed 's/^[A-Za-z-]*: //; s/([^)]*)//g; s/[,|]/ /g')"
+			done
+		done
+		want=$next
+	done
 fi
 if [ -n "${ORBIT_ISO_SSH_KEY:-}" ]; then
 	mkdir -p config/includes.chroot_after_packages/etc/skel/.ssh
