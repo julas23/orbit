@@ -284,7 +284,11 @@ RTX 3050), llama.cpp's server.
 - Fail2Ban never banned: the server writes to its user's journal, and
   Fail2Ban 1.1 reads only the system's. `backend = systemd[journalflags=1]`.
   `fail2ban-regex` on a line had said it matched; only an attack showed it.
-- `systemctl restart orbit-login` with a session open leaves that one
-  running and the new one dies (`RuntimeDirNotSet`): not looked into yet.
+- `systemctl restart orbit-login` with a session open: logind refuses a
+  second one on tty1, pam_systemd is optional so the core ran with no
+  runtime directory and died, and the unit's failure put a getty over the
+  live session. The service now takes back the sessions it finds in /proc
+  (`adopt.rs`), and the worker runs nothing logind gave no session for.
+  Tried in a copy of the VM: upgrade, restarts, `kill -9`, the core ended.
 - Playwright's `keyboard.type` sends shifted characters without Shift:
   `$(` arrives as `49`. The tests type plain names.

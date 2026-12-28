@@ -13,8 +13,11 @@ Type=simple
 ExecStart=/usr/bin/orbit-login
 RuntimeDirectory=orbit
 # The sessions live in logind's scopes, beyond the service; a stop leaves
-# them running.
-Restart=no
+# them running, and the next start takes them back.
+# After a crash (a signal, a panic) too; not when it gives up by itself:
+# a session that cannot open leaves the console to the getty.
+Restart=on-abnormal
+RestartForceExitStatus=101
 
 [Install]
 WantedBy=graphical.target

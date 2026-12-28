@@ -67,6 +67,12 @@ pub fn session(user: &str, vt: u32, command: &str) -> i32 {
     // switch between the greeter's and the user's crashed it.
     set("LIBSEAT_BACKEND", "logind");
     let id = env.iter().find(|(n, _)| n == "XDG_SESSION_ID").map(|(_, v)| v.clone());
+    // pam_systemd is optional in the stack: refused by logind (another
+    // session holds the console), it still says yes. Nothing runs so.
+    if id.is_none() || !env.iter().any(|(n, _)| n == "XDG_RUNTIME_DIR") {
+        log::error!("{user}: logind gave no session on tty{vt} (is another one there?)");
+        return 1;
+    }
 
     // Everything the child needs, made before the fork: after it, only
     // system calls.

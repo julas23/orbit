@@ -28,6 +28,9 @@
 //! From then on all is as without encryption: `/home` stays open until
 //! the machine goes down.
 //!
+//! Started again (an upgrade, a crash) with sessions open, it takes them
+//! back as its own (`adopt.rs`) and opens nothing over them.
+//!
 //!   orbit-login                   the service, as root
 //!   orbit-login --home-key        PAM's password stack (pam_exec): the
 //!                                 new password becomes the user's keyslot
@@ -41,6 +44,7 @@
 //!   home: home                    the /etc/crypttab entry of an encrypted
 //!                                 /home (none: not encrypted)
 
+mod adopt;
 mod home;
 mod pam;
 mod worker;
@@ -56,7 +60,7 @@ use std::{
         },
     },
     path::PathBuf,
-    process::{Command, ExitStatus, Stdio},
+    process::{Command, Stdio},
     sync::{Arc, Mutex, mpsc},
     time::{Duration, Instant},
 };
@@ -184,6 +188,7 @@ fn serve() -> anyhow::Result<()> {
     // Anyone may connect; who asks is checked per request.
     std::fs::set_permissions(SOCKET, std::fs::Permissions::from_mode(0o666))?;
 
+    service.adopt();
     service.open_default().map_err(|e| anyhow::anyhow!(e))?;
     log::info!("listening on {SOCKET}");
     // One request at a time: a check waits for PAM anyway.
@@ -208,6 +213,47 @@ impl Service {
         let name = if self.home_shut() { GREETER } else { &self.config.user };
         let user = orbit_login::account(name).ok_or_else(|| format!("{name}: no such user"))?;
         self.open(&user, Some(self.config.vt))
+    }
+
+    /// Takes back the sessions an earlier run of the service left open.
+    fn adopt(self: &Arc<Self>) {
+        for worker in adopt::workers(&self.exe) {
+            let (Some(user), Ok(handle)) = (orbit_login::account(&worker.user), worker.handle()) else {
+                continue;
+            };
+            // Without its scope it is ending already.
+            let Some(id) = worker.session_id() else { continue };
+            let key = if worker.command == self.config.station {
+                station_key(&user.name)
+            } else {
+                user.name.clone()
+            };
+            log::info!("{key}: session {id} on tty{}, open already", worker.vt);
+            self.sessions.lock().unwrap_or_else(|e| e.into_inner()).insert(
+                key.clone(),
+                Session {
+                    uid: user.uid,
+                    vt: worker.vt,
+                    id: Some(id),
+                    core: worker.core(),
+                },
+            );
+            let service = self.clone();
+            std::thread::spawn(move || {
+                let mut poll = libc::pollfd {
+                    fd: handle.as_raw_fd(),
+                    events: libc::POLLIN,
+                    revents: 0,
+                };
+                let age = worker.age().unwrap_or_default();
+                let since = Instant::now();
+                // Safety: one pollfd, its descriptor open until the end.
+                while unsafe { libc::poll(&mut poll, 1, -1) } < 0
+                    && std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted
+                {}
+                service.ended(&key, age + since.elapsed(), "adopted");
+            });
+        }
     }
 
     /// The session on the default console, whichever it is.
@@ -277,7 +323,7 @@ impl Service {
         let name = key.to_owned();
         std::thread::spawn(move || {
             let status = child.wait();
-            service.ended(&name, started.elapsed(), status);
+            service.ended(&name, started.elapsed(), &format!("{status:?}"));
         });
         Ok(())
     }
@@ -311,9 +357,9 @@ impl Service {
             .ok_or_else(|| "no free console".to_owned())
     }
 
-    fn ended(self: &Arc<Self>, name: &str, ran: Duration, status: std::io::Result<ExitStatus>) {
+    fn ended(self: &Arc<Self>, name: &str, ran: Duration, status: &str) {
         self.sessions.lock().unwrap_or_else(|e| e.into_inner()).remove(name);
-        log::info!("{name}: the session ended after {} s ({status:?})", ran.as_secs());
+        log::info!("{name}: the session ended after {} s ({status})", ran.as_secs());
         if name == GREETER && !self.home_shut() {
             // Ended by a login: the user's session is on screen.
             self.show_something();
@@ -563,7 +609,7 @@ impl Service {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .remove(&user.name);
-        let key = format!("{}:station", user.name);
+        let key = station_key(&user.name);
         let command = self.config.station.clone();
         if let Err(err) = self.open_as(&key, user, None, &command) {
             return Reply::Error(err);
@@ -612,6 +658,11 @@ impl Service {
             })
         }
     }
+}
+
+/// What a remote session of `user` is known by.
+fn station_key(user: &str) -> String {
+    format!("{user}:station")
 }
 
 /// Shows session `id` (logind switches to its console).
