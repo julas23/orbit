@@ -125,7 +125,7 @@
   }
 
   // What Orbit does today: the same list as the README's "Features".
-  var VERSION = "1.2";
+  var VERSION = "1.2.1";
   var FEATURES = [
     ["Desktop and windows", [
       "Wayland compositor of its own (orbit-core), started at boot straight on the graphics card; X programs through XWayland",
