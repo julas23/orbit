@@ -10,6 +10,9 @@
 //! flag but takes the linear modifier), otherwise in the layout it picks,
 //! its modifier passed on; a few of them in turn: the one just captured is
 //! the encoder's while the next is being drawn.
+//!
+//! Without a GPU to make them on (a virtual machine), plain shared memory
+//! instead: the compositor copies into it, and the encoder reads it.
 
 use std::{
     os::fd::{AsFd, OwnedFd},
@@ -20,7 +23,7 @@ use anyhow::{Context, bail};
 use wayland_client::{
     Connection, Dispatch, EventQueue, Proxy, QueueHandle,
     globals::{GlobalListContents, registry_queue_init},
-    protocol::{wl_buffer, wl_output, wl_registry},
+    protocol::{wl_buffer, wl_output, wl_registry, wl_shm, wl_shm_pool},
 };
 use wayland_protocols::wp::linux_dmabuf::zv1::client::{
     zwp_linux_buffer_params_v1::{self, ZwpLinuxBufferParamsV1},
@@ -45,6 +48,8 @@ pub struct Plane {
     pub offset: u32,
     /// Its layout (DRM format modifier); 0 is linear.
     pub modifier: u64,
+    /// Shared memory, no dmabuf.
+    pub shm: bool,
 }
 
 /// A buffer the compositor can draw into: linear by the flag, by the
@@ -158,7 +163,40 @@ impl Capture {
                 .context("opening the render node")?,
         )?;
         let (mut planes, mut buffers, mut objects) = (Vec::new(), Vec::new(), Vec::new());
+        let shm = match allocate(&device, width, height) {
+            Ok(_) => None,
+            Err(err) => {
+                log::info!("remote: no dmabufs here ({err}): shared memory instead");
+                let shm: wl_shm::WlShm = globals.bind(&qh, 1..=1, ()).context("the compositor has no wl_shm")?;
+                Some(shm)
+            }
+        };
         for _ in 0..BUFFERS {
+            if let Some(shm) = &shm {
+                let (format, stride) = state
+                    .frame
+                    .shm
+                    .context("the compositor offers no shared memory either")?;
+                if format != wl_shm::Format::Xrgb8888 {
+                    bail!("the compositor wants {format:?} in shared memory, not XRGB8888");
+                }
+                let fd = rustix::fs::memfd_create("orbit-remote", rustix::fs::MemfdFlags::CLOEXEC)?;
+                let size = u64::from(stride) * u64::from(height);
+                rustix::fs::ftruncate(&fd, size)?;
+                let pool = shm.create_pool(fd.as_fd(), size as i32, &qh, ());
+                buffers.push(pool.create_buffer(0, width as i32, height as i32, stride as i32, format, &qh, ()));
+                pool.destroy();
+                planes.push(Plane {
+                    fd,
+                    width,
+                    height,
+                    stride,
+                    offset: 0,
+                    modifier: 0,
+                    shm: true,
+                });
+                continue;
+            }
             let (object, modifier) = allocate(&device, width, height).context("making a dmabuf")?;
             let plane = Plane {
                 fd: object.fd_for_plane(0).context("its file")?,
@@ -167,6 +205,7 @@ impl Capture {
                 stride: object.stride_for_plane(0),
                 offset: object.offset(0),
                 modifier,
+                shm: false,
             };
             let params = dmabuf.create_params(&qh, ());
             params.add(
@@ -191,7 +230,7 @@ impl Capture {
             objects.push(object);
         }
         conn.flush()?;
-        log::info!("remote: capturing {name}, {width}×{height}, into {BUFFERS} dmabufs");
+        log::info!("remote: capturing {name}, {width}×{height}, into {BUFFERS} buffers");
         Ok(Self {
             conn,
             queue,
@@ -275,6 +314,8 @@ pub fn measure(output: Option<&str>) -> anyhow::Result<()> {
 #[derive(Default)]
 struct FrameState {
     dmabuf: Option<(u32, u32, u32)>,
+    /// Format and stride, for a copy into shared memory.
+    shm: Option<(wl_shm::Format, u32)>,
     buffer_done: bool,
     damage: Vec<(u32, u32, u32, u32)>,
     ready: bool,
@@ -299,6 +340,9 @@ impl Dispatch<ZwlrScreencopyFrameV1, ()> for State {
         let f = &mut state.frame;
         match event {
             frame::Event::LinuxDmabuf { format, width, height } => f.dmabuf = Some((format, width, height)),
+            frame::Event::Buffer { format, stride, .. } => {
+                f.shm = format.into_result().ok().map(|format| (format, stride))
+            }
             frame::Event::BufferDone => f.buffer_done = true,
             frame::Event::Damage { x, y, width, height } => f.damage.push((x, y, width, height)),
             frame::Event::Ready { .. } => f.ready = true,
@@ -345,7 +389,13 @@ macro_rules! ignore {
         }
     )*};
 }
-ignore!(wl_buffer::WlBuffer, ZwlrScreencopyManagerV1, ZwpLinuxDmabufV1);
+ignore!(
+    wl_shm::WlShm,
+    wl_shm_pool::WlShmPool,
+    wl_buffer::WlBuffer,
+    ZwlrScreencopyManagerV1,
+    ZwpLinuxDmabufV1
+);
 
 impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for State {
     fn event(

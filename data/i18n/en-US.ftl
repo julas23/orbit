@@ -708,6 +708,7 @@ pathfinder-title = Orbit-Pathfinder
 pathfinder-back = Back
 pathfinder-forward = Forward
 pathfinder-reload = Reload
+pathfinder-customers = Customers
 pathfinder-hibernate = Hibernate
 pathfinder-open-external = Open in the external browser
 pathfinder-add = Add a service

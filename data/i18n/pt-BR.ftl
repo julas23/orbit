@@ -700,6 +700,7 @@ pathfinder-title = Orbit-Pathfinder
 pathfinder-back = Voltar
 pathfinder-forward = Avançar
 pathfinder-reload = Recarregar
+pathfinder-customers = Clientes
 pathfinder-hibernate = Hibernar
 pathfinder-open-external = Abrir no navegador externo
 pathfinder-add = Adicionar serviço

@@ -17,6 +17,7 @@ mod input;
 mod journal;
 mod lanes;
 mod pads;
+mod relay;
 mod serve;
 
 use std::io::Write;
@@ -39,7 +40,14 @@ fn main() {
             if record.level() <= log::Level::Warn {
                 journal::send(record.level(), &record.args().to_string());
             }
-            writeln!(buf, "[{} {:<5} {}] {}", buf.timestamp(), record.level(), record.target(), record.args())
+            writeln!(
+                buf,
+                "[{} {:<5} {}] {}",
+                buf.timestamp(),
+                record.level(),
+                record.target(),
+                record.args()
+            )
         })
         .init();
     let args: Vec<String> = std::env::args().skip(1).collect();

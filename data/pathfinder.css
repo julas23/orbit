@@ -48,6 +48,7 @@ window.orbit-pathfinder button.service.active {
   border-left-color: @orbit_accent;
 }
 window.orbit-pathfinder .service-icon.placeholder { opacity: 0.5; }
+window.orbit-pathfinder .service-initials { font-size: 10px; font-weight: bold; border-radius: 6px; background: #2f5fb3; color: #ffffff; }
 /* Messages that matter less (muted chats, groups): a dot. */
 window.orbit-pathfinder .badge.indirect {
   min-width: 6px;

@@ -57,6 +57,10 @@ pub struct Config {
     /// no translating when absent — it is an outside service.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub translate: Option<String>,
+    /// The organisation's Orbit-Gate ("https://gate.example"): the
+    /// customers it gives this person show in a group of their own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gate: Option<String>,
 }
 
 fn is_yes(b: &bool) -> bool {
@@ -83,6 +87,7 @@ impl Default for Config {
             hibernate_after: hibernate_default(),
             history: true,
             translate: None,
+            gate: None,
         }
     }
 }
@@ -145,6 +150,9 @@ pub struct Service {
     /// every link opens in it, and its title counts nothing.
     #[serde(skip)]
     pub browser: bool,
+    /// From the Orbit-Gate (not in the file): nothing to edit or move.
+    #[serde(skip)]
+    pub gate: bool,
 }
 
 fn yes() -> bool {
@@ -177,6 +185,7 @@ impl Service {
             recipe: None,
             block: true,
             browser: false,
+            gate: false,
         }
     }
 
@@ -189,6 +198,64 @@ impl Service {
     pub fn profile(&self) -> String {
         self.profile.as_deref().map(slug).unwrap_or_else(|| self.key())
     }
+}
+
+/// The gate's group: its own page, then the customers it named. They share
+/// one login, and no recipe, block list or notification touches them.
+pub fn gate_group(gate: &str, name: &str, customers: &[(String, String)]) -> Group {
+    let gate = gate.trim_end_matches('/');
+    let service = |name: &str, path: String, id: String| Service {
+        id: Some(id),
+        profile: Some("orbit-gate".into()),
+        recipe: Some("none".into()),
+        notifications: false,
+        block: false,
+        gate: true,
+        ..Service::new(name, &format!("{gate}{path}"))
+    };
+    let mut services = vec![Service {
+        // Loaded at start: it says who the customers are.
+        always_active: true,
+        ..service("Orbit-Gate", "/".into(), "orbit-gate".into())
+    }];
+    services.extend(
+        customers
+            .iter()
+            .map(|(slug, name)| service(name, format!("/c/{slug}"), format!("orbit-gate-{slug}"))),
+    );
+    Group {
+        name: Some(name.to_owned()),
+        services,
+    }
+}
+
+/// "Alder Foods" → "AF", "Birch" → "Bi".
+pub fn initials(name: &str) -> String {
+    let mut words = name.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty());
+    match (words.next(), words.next()) {
+        (Some(a), Some(b)) => a
+            .chars()
+            .take(1)
+            .chain(b.chars().take(1))
+            .flat_map(char::to_uppercase)
+            .collect(),
+        (Some(a), None) => a.chars().take(2).collect(),
+        _ => "?".into(),
+    }
+}
+
+/// What the gate's page says: `{"customers": [{"slug", "name"}]}`.
+pub fn gate_customers(text: &str) -> Option<Vec<(String, String)>> {
+    let message: serde_json::Value = serde_json::from_str(text).ok()?;
+    let customers = message["customers"].as_array()?.iter().filter_map(|c| {
+        let (slug, name) = (c["slug"].as_str()?, c["name"].as_str()?);
+        let fine = !slug.is_empty()
+            && slug
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+        fine.then(|| (slug.to_owned(), name.chars().take(80).collect()))
+    });
+    Some(customers.take(100).collect())
 }
 
 /// "Gmail Trabalho" → "gmail-trabalho".
@@ -237,6 +304,18 @@ mod tests {
         assert_eq!(slug("Gmail Trabalho"), "gmail-trabalho");
         assert_eq!(slug("Comunicação"), "comunicacao");
         assert_eq!(slug("  !! "), "service");
+    }
+
+    #[test]
+    fn the_gate_names_its_customers() {
+        let said = r#"{"customers":[{"slug":"alder","name":"Alder Foods"},{"slug":"../admin","name":"x"}]}"#;
+        let customers = gate_customers(said).unwrap();
+        assert_eq!(customers, [("alder".to_owned(), "Alder Foods".to_owned())]);
+        assert_eq!((initials("Alder Foods"), initials("Birch")), ("AF".into(), "Bi".into()));
+        let group = gate_group("https://gate.example/", "Customers", &customers);
+        assert_eq!(group.services[1].url, "https://gate.example/c/alder");
+        // One login for all of them.
+        assert!(group.services.iter().all(|s| s.gate && s.profile() == "orbit-gate"));
     }
 
     #[test]

@@ -148,6 +148,8 @@ env_logger = "0.11"
 # orbit-local-station: its own screens (pairing, status), drawn by Slint's
 # software renderer into a buffer the station puts on the screen itself.
 slint = { version = "1.18", default-features = false, features = ["std", "compat-1-2", "renderer-software", "software-renderer-systemfonts"] }
+# orbit-remote-server: the relay's credentials.
+base64 = "0.22"
 
 # Smithay at the commit above, with one change: linux-dmabuf with feedback
 # goes out at version 5, not 6 (see vendor/smithay/ORBIT.md).

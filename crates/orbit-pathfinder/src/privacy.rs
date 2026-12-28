@@ -133,6 +133,16 @@ pub fn host(url: &str) -> Option<String> {
     (!host.is_empty()).then(|| host.to_ascii_lowercase())
 }
 
+/// "https://gate.example:8443/c/x" → "https://gate.example:8443"; nothing
+/// for what is no web address.
+pub fn origin(url: &str) -> Option<String> {
+    let (scheme, rest) = url.split_once("://")?;
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let authority = &rest[..end];
+    (matches!(scheme, "http" | "https") && !authority.is_empty() && !authority.contains('@'))
+        .then(|| format!("{scheme}://{}", authority.to_ascii_lowercase()))
+}
+
 /// The registered site of a host: "mail.google.com" → "google.com",
 /// "www.zapimoveis.com.br" → "zapimoveis.com.br".
 pub fn site(host: &str) -> String {

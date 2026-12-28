@@ -66,6 +66,8 @@ pub struct Env {
     /// Whether the service is what the user is looking at (the window
     /// active, the service shown): then a new unread count tells nothing.
     pub watching: RefCell<Option<Watching>>,
+    /// The Orbit-Gate's page named its customers.
+    pub gate_said: Hook<Vec<(String, String)>>,
     /// The browser's tabs changed (opened, closed, shown, retitled).
     pub tabs_changed: RefCell<Option<PageHook>>,
     /// The block lists, put on the pages of the services that block.
@@ -215,6 +217,9 @@ impl Env {
 /// The size of a service's icon on its button.
 const ICON: i32 = 22;
 
+/// What the gate's page calls (`webkit.messageHandlers.orbitGate`).
+const GATE_HANDLER: &str = "orbitGate";
+
 pub struct Service {
     pub cfg: RefCell<config::Service>,
     pub key: String,
@@ -271,6 +276,16 @@ impl Service {
             .visible(false)
             .build();
         let overlay = gtk::Overlay::builder().child(&image).build();
+        if cfg.gate && cfg.key() != "orbit-gate" {
+            // The customers are all pages of one site, with one icon.
+            let initials = gtk::Label::builder()
+                .label(config::initials(&cfg.name))
+                .width_request(ICON)
+                .height_request(ICON)
+                .css_classes(["service-initials"])
+                .build();
+            overlay.set_child(Some(&initials));
+        }
         overlay.add_overlay(&badge);
         let button = gtk::Button::builder()
             .child(&overlay)
@@ -301,6 +316,10 @@ impl Service {
             content.add_script(&script);
             content.register_script_message_handler(recipe::HANDLER, Some(recipe::WORLD));
         }
+        let gate = cfg.gate.then(|| cfg.url.clone());
+        if gate.is_some() {
+            content.register_script_message_handler(GATE_HANDLER, None);
+        }
         let service = Rc::new(Self {
             key: cfg.key(),
             cfg: RefCell::new(cfg),
@@ -326,6 +345,26 @@ impl Service {
             last_page_notification: Cell::new(None),
         });
         service.apply_icon();
+        if let Some(gate) = gate {
+            let weak = Rc::downgrade(&service);
+            service
+                .content
+                .connect_script_message_received(Some(GATE_HANDLER), move |_, value| {
+                    let Some(service) = weak.upgrade() else { return };
+                    // Only the gate itself: its sign-in page, on another
+                    // site, shows in the same view.
+                    let from = service.view().and_then(|v| v.uri()).unwrap_or_default();
+                    if privacy::origin(&from) != privacy::origin(&gate) {
+                        return;
+                    }
+                    if let Some(customers) = config::gate_customers(&value.to_str())
+                        && let Some(env) = service.env.upgrade()
+                        && let Some(said) = env.gate_said.borrow().as_ref()
+                    {
+                        said(customers);
+                    }
+                });
+        }
         if script.is_some() {
             log::info!(
                 "{}: recipe {}",

@@ -56,6 +56,8 @@ pub struct Window {
     env: Rc<Env>,
     cfg_path: PathBuf,
     cfg: RefCell<Config>,
+    /// The customers the Orbit-Gate gives this person (never saved).
+    customers: RefCell<Vec<(String, String)>>,
     /// In sidebar order.
     services: RefCell<Vec<Rc<Service>>>,
     groups_box: gtk::Box,
@@ -111,6 +113,7 @@ impl Window {
             external_browser: cfg.external_browser.clone(),
             profiles: RefCell::new(HashMap::new()),
             notify_origins: RefCell::new(HashMap::new()),
+            gate_said: RefCell::new(None),
             changed: RefCell::new(None),
             page_changed: RefCell::new(None),
             watching: RefCell::new(None),
@@ -273,6 +276,7 @@ impl Window {
             env,
             cfg_path: config::path(dir),
             cfg: RefCell::new(cfg),
+            customers: RefCell::default(),
             services: RefCell::new(Vec::new()),
             groups_box,
             groups: RefCell::new(Vec::new()),
@@ -331,6 +335,16 @@ impl Window {
             *this.env.changed.borrow_mut() = Some(Box::new(move |()| {
                 if let Some(w) = weak.upgrade() {
                     w.update_counts();
+                }
+            }));
+            let weak = Rc::downgrade(&this);
+            *this.env.gate_said.borrow_mut() = Some(Box::new(move |customers| {
+                let Some(w) = weak.upgrade() else { return };
+                if *w.customers.borrow() != customers {
+                    *w.customers.borrow_mut() = customers;
+                    // After the page's message is dealt with: this may
+                    // drop the very page that sent it.
+                    glib::idle_add_local_once(move || w.rebuild());
                 }
             }));
             let weak = Rc::downgrade(&this);
@@ -582,7 +596,13 @@ impl Window {
             .collect();
         let mut kept = HashMap::new();
         let mut groups = Vec::new();
-        let cfg = self.cfg.borrow().clone();
+        let mut cfg = self.cfg.borrow().clone();
+        // The gate's group over the user's own; not in the file.
+        let gate = cfg.gate.clone();
+        if let Some(gate) = &gate {
+            let group = config::gate_group(gate, &tr("pathfinder-customers"), &self.customers.borrow());
+            cfg.groups.insert(0, group);
+        }
         // The browser first (Ctrl+1), whatever the file holds.
         kept.insert(self.browser.key.clone(), self.browser.clone());
         self.services.borrow_mut().push(self.browser.clone());
@@ -615,7 +635,11 @@ impl Window {
                 .transition_type(gtk::RevealerTransitionType::SlideDown)
                 .build();
             // The same count `flatten` makes: a slot per heading or line.
+            let from_gate = gate.is_some() && index == 0;
             let separator = |widget: &gtk::Widget, this: &Rc<Self>, n: usize| {
+                if from_gate {
+                    return;
+                }
                 this.draggable(widget, format!("sep:{n}"));
                 this.separator_menu(widget, n);
             };
@@ -624,12 +648,12 @@ impl Window {
                 Some(name) => {
                     let header = self.group_header(name, collapsed, &badge, &revealer);
                     separator(header.upcast_ref(), self, seps);
-                    seps += 1;
+                    seps += usize::from(!from_gate);
                     self.groups_box.append(&header);
                 }
                 // Otherwise just a line between it and the one above, in a
                 // slot tall enough to grab.
-                None if index > 0 => {
+                None if index > usize::from(gate.is_some()) => {
                     let line = gtk::Separator::builder()
                         .css_classes(["group-separator"])
                         .hexpand(true)
@@ -766,7 +790,7 @@ impl Window {
                 }
             }
         ));
-        if service.cfg.borrow().browser {
+        if service.cfg.borrow().browser || service.cfg.borrow().gate {
             // Fixed in place, nothing to edit or remove.
             return;
         }

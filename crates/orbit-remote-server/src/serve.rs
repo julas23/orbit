@@ -27,7 +27,7 @@
 
 use std::{
     io::ErrorKind,
-    net::{TcpListener, TcpStream},
+    net::{IpAddr, TcpListener, TcpStream},
     os::unix::fs::OpenOptionsExt,
     sync::{
         Arc, Mutex,
@@ -47,6 +47,7 @@ use crate::{
     capture::Capture,
     encode::{Encoder, Tail},
     lanes::Lanes,
+    relay,
 };
 
 const PAGE: &str = include_str!("../web/index.html");
@@ -243,8 +244,18 @@ fn connection(stream: TcpStream, shared: &Shared) -> anyhow::Result<()> {
     let request = String::from_utf8_lossy(&head[..n]);
     let path = request.split_whitespace().nth(1).unwrap_or("/");
     if path.starts_with("/ws") {
-        let ws = tungstenite::accept(stream).map_err(|e| anyhow!("websocket: {e}"))?;
-        return session(ws, shared);
+        let address = stream.peer_addr()?.ip();
+        let mut peer = address;
+        let mut proxied = false;
+        #[allow(clippy::result_large_err)] // tungstenite's own signature
+        let look = |request: &tungstenite::handshake::server::Request, response| {
+            let forwarded = request.headers().get("x-forwarded-for").and_then(|v| v.to_str().ok());
+            peer = relay::seen(address, forwarded);
+            proxied = address.is_loopback() && forwarded.is_some();
+            Ok(response)
+        };
+        let ws = tungstenite::accept_hdr(stream, look).map_err(|e| anyhow!("websocket: {e}"))?;
+        return session(ws, shared, peer, proxied);
     }
     let (status, kind, body) = match path {
         "/" | "/index.html" => ("200 OK", "text/html; charset=utf-8", PAGE),
@@ -263,8 +274,7 @@ fn connection(stream: TcpStream, shared: &Shared) -> anyhow::Result<()> {
 }
 
 /// A browser on the WebSocket: paired, then streamed to until it leaves.
-fn session(mut ws: WebSocket<TcpStream>, shared: &Shared) -> anyhow::Result<()> {
-    let peer = ws.get_ref().peer_addr()?;
+fn session(mut ws: WebSocket<TcpStream>, shared: &Shared, peer: IpAddr, proxied: bool) -> anyhow::Result<()> {
     let first = read_json(&mut ws)?;
     if first["type"] != "pair" {
         ws.send(Message::text(json!({ "type": "refused" }).to_string()))?;
@@ -277,7 +287,7 @@ fn session(mut ws: WebSocket<TcpStream>, shared: &Shared) -> anyhow::Result<()> 
             ws.send(Message::text(json!({ "type": "forgotten" }).to_string()))?;
             return Ok(());
         }
-        return paired(ws, shared, None, size(&first));
+        return paired(ws, shared, None, size(&first), peer, proxied);
     }
     if shared.locked.load(Ordering::SeqCst) {
         log::warn!("remote: {peer} wants to pair, but the session is locked");
@@ -302,7 +312,7 @@ fn session(mut ws: WebSocket<TcpStream>, shared: &Shared) -> anyhow::Result<()> 
     } else {
         None
     };
-    paired(ws, shared, token, size(&first))
+    paired(ws, shared, token, size(&first), peer, proxied)
 }
 
 /// The client's screen, `{"screen": {"width", "height", "rate"}}`, if it
@@ -363,16 +373,20 @@ fn paired(
     shared: &Shared,
     token: Option<String>,
     screen: Option<(u32, u32, u32)>,
+    peer: IpAddr,
+    proxied: bool,
 ) -> anyhow::Result<()> {
-    let peer = ws.get_ref().peer_addr()?;
     if shared.busy.swap(true, Ordering::SeqCst) {
         ws.send(Message::text(json!({ "type": "busy" }).to_string()))?;
         return Ok(());
     }
-    let reply = match token {
+    let mut reply = match token {
         Some(token) => json!({ "type": "paired", "token": token }),
         None => json!({ "type": "paired" }),
     };
+    if proxied && let Some(pass) = relay::pass() {
+        reply["relay"] = pass;
+    }
     if let Err(err) = ws.send(Message::text(reply.to_string())) {
         shared.busy.store(false, Ordering::SeqCst);
         return Err(anyhow!("websocket: {err}"));

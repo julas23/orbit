@@ -268,3 +268,23 @@ RTX 3050), llama.cpp's server.
   agent's own spoken answer is said instead.
 - Unix socket paths are short (SUN_LEN): a side daemon's runtime directory
   in the scratchpad was too long; `mktemp -d /tmp/aig.XXXX`.
+
+## The session streamed through one port — 2026-12-27
+
+- The remote session from outside with one TCP port: haproxy tells TLS from
+  TURN by the first byte (0x16 or 0x00), the page to 7311 and the relay to
+  coturn, which reaches only this machine's own video ports
+  (`examples/remote/`). The relay's credentials are made for each client.
+- A virtual machine's virtio-gpu has a render node but refuses the buffers
+  (`CREATE_DUMB: Permission denied`): capture falls back to shared memory
+  and x264, 7.5 ms a frame at 1280×720.
+- A session without a sound server took the whole pipeline down
+  ("Element failed to change its state"): pulsesrc is tried on its own
+  first, and the video goes alone.
+- Fail2Ban never banned: the server writes to its user's journal, and
+  Fail2Ban 1.1 reads only the system's. `backend = systemd[journalflags=1]`.
+  `fail2ban-regex` on a line had said it matched; only an attack showed it.
+- `systemctl restart orbit-login` with a session open leaves that one
+  running and the new one dies (`RuntimeDirNotSet`): not looked into yet.
+- Playwright's `keyboard.type` sends shifted characters without Shift:
+  `$(` arrives as `49`. The tests type plain names.

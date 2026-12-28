@@ -24,6 +24,7 @@
   #pair input { font: 28px/1 ui-monospace, monospace; letter-spacing: 8px; text-align: center; padding: 10px; border-radius: 8px;
                 border: 1px solid #2a2f3a; background: #141821; color: var(--fg); }
   #pair button { padding: 10px; border: 0; border-radius: 8px; background: var(--accent); color: white; font-size: 15px; cursor: pointer; }
+  #pair label { color: var(--dim); } #pair input[type=checkbox] { width: auto; margin: 0 6px 0 0; }
   #error { color: #ff6b6b; min-height: 1.4em; }
   /* The remote pointer is in the picture: the local one hidden over it. */
   video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: black; display: none; cursor: none; }
@@ -38,6 +39,7 @@
     <h1>Orbit Remote</h1>
     <p>Type the code shown on the computer's screen.</p>
     <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required autofocus>
+    <label><input id="remember" type="checkbox"> Remember this browser</label>
     <button>Connect</button>
     <div id="error"></div>
   </form>
@@ -47,22 +49,28 @@
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-let ws, pc;
+let ws, pc, relay;
+const TOKEN = "orbit-remote-token";
 // The video and the sound, as their tracks come, in one stream.
 const media = new MediaStream();
 
 $("form").addEventListener("submit", (e) => {
   e.preventDefault();
   $("error").textContent = "";
-  connect($("code").value.trim());
+  connect({ code: $("code").value.trim(), remember: $("remember").checked });
+});
+// A browser remembered comes straight in.
+addEventListener("load", () => {
+  const token = localStorage.getItem(TOKEN);
+  if (token) connect({ token });
 });
 
-function connect(code) {
-  ws = new WebSocket(`ws://${location.host}/ws`);
+function connect(who) {
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
   // The screen in device pixels: a server serving virtual monitors makes
   // one of this size.
   const screen_ = { width: Math.round(screen.width * devicePixelRatio), height: Math.round(screen.height * devicePixelRatio), rate: 60 };
-  ws.onopen = () => ws.send(JSON.stringify({ type: "pair", code, screen: screen_ }));
+  ws.onopen = () => ws.send(JSON.stringify({ type: "pair", ...who, screen: screen_ }));
   ws.onclose = () => { if (!pc) $("error").textContent = "The connection closed."; };
   ws.onmessage = async (event) => {
     const msg = JSON.parse(event.data);
@@ -72,6 +80,12 @@ function connect(code) {
       $("error").textContent = "The session is locked: unlock it at the computer, then type the code it shows.";
     } else if (msg.type === "busy") {
       $("error").textContent = "Another client is using the session.";
+    } else if (msg.type === "forgotten") {
+      localStorage.removeItem(TOKEN);
+      $("error").textContent = "This browser is no longer remembered: type the code.";
+    } else if (msg.type === "paired") {
+      if (msg.token) localStorage.setItem(TOKEN, msg.token);
+      relay = msg.relay;
     } else if (msg.type === "offer") {
       await start();
       await pc.setRemoteDescription({ type: "offer", sdp: msg.sdp });
@@ -86,8 +100,10 @@ function connect(code) {
 
 async function start() {
   if (pc) return;
-  // On the LAN: host candidates only, no STUN.
-  pc = new RTCPeerConnection({ iceServers: [] });
+  // On the LAN: host candidates only, no STUN. From outside, the relay on
+  // the page's own port.
+  const port = location.port || (location.protocol === "https:" ? 443 : 80);
+  pc = new RTCPeerConnection({ iceServers: relay ? [{ urls: `turn:${location.hostname}:${port}?transport=tcp`, ...relay }] : [] });
   pc.onicecandidate = (e) => {
     if (e.candidate) ws.send(JSON.stringify({ type: "ice", candidate: e.candidate.candidate, sdpMLineIndex: e.candidate.sdpMLineIndex }));
   };

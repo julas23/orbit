@@ -120,6 +120,16 @@ impl Encoder {
             // Nominal: frames come as the screen changes, at most this often.
             .field("framerate", gst::Fraction::new(60, 1))
             .build();
+        let caps = if first.shm {
+            gst::Caps::builder("video/x-raw")
+                .field("format", "BGRx")
+                .field("width", first.width as i32)
+                .field("height", first.height as i32)
+                .field("framerate", gst::Fraction::new(60, 1))
+                .build()
+        } else {
+            caps
+        };
         let source = gst_app::AppSrc::builder()
             .caps(&caps)
             .is_live(true)
@@ -139,17 +149,22 @@ impl Encoder {
             );
         }
         let kbps = bitrate_kbps(size.0, size.1);
-        let (name, chain) = match std::env::var("ORBIT_REMOTE_ENCODER").as_deref() {
-            Ok("nvenc") => ("NVENC", nvenc(kbps, size)?),
-            Ok("va") => ("VA-API", va(kbps, size)?),
-            Ok("x264") => ("x264", software(kbps, size)?),
-            _ if gst::ElementFactory::find("vah264enc").is_some() => ("VA-API", va(kbps, size)?),
-            _ if gst::ElementFactory::find("nvh264enc").is_some() => ("NVENC", nvenc(kbps, size)?),
-            _ => (
-                "x264",
-                software(kbps, size)
-                    .context("no H.264 encoder: neither VA-API's, NVENC nor x264 (gstreamer1.0-plugins-ugly)")?,
-            ),
+        let (name, chain) = if first.shm {
+            // No GPU for the pictures, so none to encode them.
+            ("x264", software(kbps, size, true)?)
+        } else {
+            match std::env::var("ORBIT_REMOTE_ENCODER").as_deref() {
+                Ok("nvenc") => ("NVENC", nvenc(kbps, size)?),
+                Ok("va") => ("VA-API", va(kbps, size)?),
+                Ok("x264") => ("x264", software(kbps, size, false)?),
+                _ if gst::ElementFactory::find("vah264enc").is_some() => ("VA-API", va(kbps, size)?),
+                _ if gst::ElementFactory::find("nvh264enc").is_some() => ("NVENC", nvenc(kbps, size)?),
+                _ => (
+                    "x264",
+                    software(kbps, size, false)
+                        .context("no H.264 encoder: neither VA-API's, NVENC nor x264 (gstreamer1.0-plugins-ugly)")?,
+                ),
+            }
         };
         let parse = gst::ElementFactory::make("h264parse")
             .property("config-interval", -1i32)
@@ -157,7 +172,9 @@ impl Encoder {
         // Each frame's time through the encoder: its PTS is when it was
         // pushed (`push`), counted from `start`.
         let start = Instant::now();
-        let timings = std::sync::Arc::new(std::sync::Mutex::new(std::collections::VecDeque::with_capacity(TIMINGS)));
+        let timings = std::sync::Arc::new(std::sync::Mutex::new(std::collections::VecDeque::with_capacity(
+            TIMINGS,
+        )));
         if let Some(pad) = parse.static_pad("sink") {
             let timings = timings.clone();
             pad.add_probe(gst::PadProbeType::BUFFER, move |_, info| {
@@ -249,10 +266,23 @@ impl Encoder {
     /// Hands frame `frame` (in `planes[frame.index]`) to the encoder.
     pub fn push(&self, planes: &[Plane], frame: &Captured) -> anyhow::Result<()> {
         let plane = &planes[frame.index];
-        let fd = plane.fd.as_fd().try_clone_to_owned()?;
         let size = plane.offset as usize + plane.stride as usize * plane.height as usize;
-        // SAFETY: the memory owns the duplicate, closed when it is freed.
-        let memory = unsafe { self.allocator.alloc_dmabuf(fd, size) }.map_err(|e| anyhow!("dmabuf memory: {e}"))?;
+        let memory = if plane.shm {
+            // Copied out: the compositor draws into this one again soon.
+            let mut pixels = vec![0u8; size];
+            let mut read = 0;
+            while read < size {
+                match rustix::io::pread(&plane.fd, &mut pixels[read..], read as u64)? {
+                    0 => anyhow::bail!("the shared memory is short"),
+                    n => read += n,
+                }
+            }
+            gst::Memory::from_mut_slice(pixels)
+        } else {
+            let fd = plane.fd.as_fd().try_clone_to_owned()?;
+            // SAFETY: the memory owns the duplicate, closed when it is freed.
+            unsafe { self.allocator.alloc_dmabuf(fd, size) }.map_err(|e| anyhow!("dmabuf memory: {e}"))?
+        };
         let mut buffer = gst::Buffer::new();
         {
             let buffer = buffer.get_mut().expect("just made");
@@ -260,7 +290,11 @@ impl Encoder {
             gst_video::VideoMeta::add_full(
                 buffer,
                 gst_video::VideoFrameFlags::empty(),
-                gst_video::VideoFormat::DmaDrm,
+                if plane.shm {
+                    gst_video::VideoFormat::Bgrx
+                } else {
+                    gst_video::VideoFormat::DmaDrm
+                },
                 plane.width,
                 plane.height,
                 &[plane.offset as usize],
@@ -364,24 +398,37 @@ fn nvenc(kbps: u32, (width, height): (u32, u32)) -> anyhow::Result<Vec<gst::Elem
 /// Software: the dmabuf into OpenGL, scaled and turned I420 by shaders,
 /// down to memory, then x264 at its fastest and with no latency; the
 /// stream constrained baseline, as the hardware ones send, so every
-/// decoder (the Raspberry Pi's) takes it.
-fn software(kbps: u32, (width, height): (u32, u32)) -> anyhow::Result<Vec<gst::Element>> {
+/// decoder (the Raspberry Pi's) takes it. Frames in `memory` already are
+/// scaled and turned there, with no OpenGL.
+fn software(kbps: u32, (width, height): (u32, u32), memory: bool) -> anyhow::Result<Vec<gst::Element>> {
     log::info!("remote: encoding in software (x264), {kbps} kbit/s");
-    let upload = gst::ElementFactory::make("glupload")
-        .build()
-        .context("no glupload (gstreamer1.0-gl)")?;
-    let scale = gst::ElementFactory::make("glcolorscale").build()?;
-    let convert = gst::ElementFactory::make("glcolorconvert").build()?;
     let i420 = gst::Caps::builder("video/x-raw")
-        .features(["memory:GLMemory"])
         .field("format", "I420")
         .field("width", width as i32)
-        .field("height", height as i32)
-        .build();
+        .field("height", height as i32);
+    let i420 = if memory {
+        i420.build()
+    } else {
+        i420.features(["memory:GLMemory"]).build()
+    };
     let filter = gst::ElementFactory::make("capsfilter")
         .property("caps", &i420)
         .build()?;
-    let download = gst::ElementFactory::make("gldownload").build()?;
+    let mut chain = if memory {
+        let convert = gst::ElementFactory::make("videoconvertscale")
+            .property("n-threads", 0u32)
+            .build()
+            .context("no videoconvertscale (gstreamer1.0-plugins-base)")?;
+        vec![convert, filter]
+    } else {
+        let upload = gst::ElementFactory::make("glupload")
+            .build()
+            .context("no glupload (gstreamer1.0-gl)")?;
+        let scale = gst::ElementFactory::make("glcolorscale").build()?;
+        let convert = gst::ElementFactory::make("glcolorconvert").build()?;
+        let download = gst::ElementFactory::make("gldownload").build()?;
+        vec![upload, scale, convert, filter, download]
+    };
     let encoder = gst::ElementFactory::make("x264enc")
         .property_from_str("tune", "zerolatency")
         .property_from_str("speed-preset", "ultrafast")
@@ -397,7 +444,8 @@ fn software(kbps: u32, (width, height): (u32, u32)) -> anyhow::Result<Vec<gst::E
     let profile = gst::ElementFactory::make("capsfilter")
         .property("caps", &baseline)
         .build()?;
-    Ok(vec![upload, scale, convert, filter, download, encoder, profile])
+    chain.extend([encoder, profile]);
+    Ok(chain)
 }
 
 impl Drop for Encoder {

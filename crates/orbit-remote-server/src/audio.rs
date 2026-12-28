@@ -24,6 +24,12 @@ pub fn attach(pipeline: &gst::Pipeline, webrtc: &gst::Element) -> anyhow::Result
         .property("do-timestamp", true)
         .build()
         .context("no pulsesrc (gstreamer1.0-plugins-good)")?;
+    // Tried on its own first: in the pipeline, a session with no sound
+    // server would take the video down with it.
+    if source.set_state(gst::State::Ready).is_err() {
+        let _ = source.set_state(gst::State::Null);
+        anyhow::bail!("no sound server in this session");
+    }
     let convert = gst::ElementFactory::make("audioconvert").build()?;
     let resample = gst::ElementFactory::make("audioresample").build()?;
     let raw = gst::Caps::builder("audio/x-raw")
