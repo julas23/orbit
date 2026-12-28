@@ -124,6 +124,80 @@
     return html;
   }
 
+  // What Orbit does today: the same list as the README's "Features".
+  var VERSION = "1.2";
+  var FEATURES = [
+    ["Desktop and windows", [
+      "Wayland compositor of its own (orbit-core), started at boot straight on the graphics card; X programs through XWayland",
+      "Tiling in columns, master and stack, monocle or bsp, chosen per workspace; floating windows, dialogs and scratchpads",
+      "Workspaces shared by every monitor, laid out as a grid; three-finger swipe, Alt+Tab and window cards",
+      "Several monitors: placed, turned, scaled (fractions too), variable refresh, ICC calibration curves",
+      "Wallpapers: pictures, colours, videos, GIFs and animated GPU scenes (aurora, galaxy, black hole, the sky and the Earth as they are now), some moving with the sound",
+      "Presentation and focus modes; idle lock, screen off and suspend",
+      "Every shortcut in keys.yaml, window rules, and a sway-compatible IPC with orbitctl for scripts"
+    ]],
+    ["Panel, dock and notifications", [
+      "Panel of independent modules edited in place: menu, windows, clock and world clocks, calendar with agenda (iCalendar), weather and forecast, tray, volume, brightness, network, Bluetooth, battery, keyboard, monitors, spectrum and media, processor, memory, graphics, network and disk graphs, session",
+      "Dock with groups, unread counts, open applications marked, AppImages added by dropping them",
+      "Notification centre grouped by application, with do not disturb",
+      "Orbit-Run: a command, or a few letters of an application, from Mod+R"
+    ]],
+    ["Login, accounts and security", [
+      "One login and lock screen, through PAM, unlocking the keyring; switching between users",
+      "Active Directory: domain accounts log in with their own password, by group, with administrators by group (orbit-domain, SSSD and Kerberos), set up in Settings",
+      "Encrypted /home (LUKS2) opened by the user's password, with a recovery key",
+      "Administrator and keyring prompts in the same look",
+      "Orbit-Safe: passwords and one-time codes (TOTP) behind authentication",
+      "Firewall on every install: incoming connections dropped, a file per service"
+    ]],
+    ["Settings", [
+      "One window with a search over pages and options: network, Wi-Fi, WireGuard, Bluetooth, sound, power, monitors, appearance, wallpaper, keyboard, mouse and touchpad, windows, shortcuts, panel, dock, notifications, default applications and startup",
+      "Users and groups, the domain, lock screen, privacy, date and time, region and language",
+      "Updates, network drives, storage, printers and scanners, devices and firmware, boot, snapshots and going back to one, services",
+      "AI agents: what they may do on the desktop, and Claude Code and Codex connected with a click",
+      "Accessibility: sticky, slow and bounce keys, mouse keys, magnifier, visual bell, screen reader, on-screen keyboard",
+      "Every configuration file is YAML, checked before it is saved; English and Portuguese"
+    ]],
+    ["Applications", [
+      "Orbit-Files: three views, tabs, two panes, preview, search, bulk rename, archives, custom actions, SMB, SFTP, FTP and WebDAV",
+      "Orbit-Pathfinder: private browser with a sidebar of services, each with its own storage; ads and trackers blocked",
+      "Orbit-Edit: several cursors, folding, language servers, git marks, search in the folder, split view, Markdown preview, a terminal",
+      "Orbit-Term: the prompt fixed on top, output that never wraps, the last 50 results kept",
+      "Orbit-Read: PDF (outline, search, night mode, printing), Markdown and plain text",
+      "Orbit-View: images of every common format, decoded in a sandbox, with EXIF and slideshow",
+      "Orbit-Play: video and audio, subtitles, media keys, resuming where a file stopped, Flash through Ruffle",
+      "Orbit-Blink: captures of the screen, a window or an area, and recording as video",
+      "Orbit-Clip: clipboard history of text and images, with search",
+      "Orbit-Calc: standard, scientific, financial (HP-12C) and IPv4 subnets",
+      "Orbit-Monitor: what runs, by application, and what it uses"
+    ]],
+    ["AI agents", [
+      "Orbit-MCP: an agent (Claude Code, Codex, or any that speaks MCP) sees the screen, uses the pointer and the keyboard, reads windows and opens applications",
+      "Always under the user's control: an orange frame while it acts, Mod+Shift+Escape to stop it, nothing on a locked screen or at a password prompt, and permissions in Settings",
+      "Orbit-Aigent: talking to Claude Code with a wake word, local speech recognition and speech, and spoken confirmation of changes"
+    ]],
+    ["Remote access", [
+      "The session streamed over WebRTC to a browser or to a station, with sound, keyboard, mouse and gamepads; one client at a time",
+      "Encoded on the GPU (VA-API, NVENC) or by x264; pairing by a code",
+      "Stations booted from the network, with nothing installed: PCs and the Raspberry Pi 4"
+    ]],
+    ["Distribution", [
+      "Debian 13 underneath: its kernel, drivers and security updates",
+      "Every component a .deb in a signed apt repository, synced every night with what it depends on",
+      "Live ISO that installs offline: btrfs with snapshots, systemd-boot with unified kernel images (GRUB on BIOS machines), zram; an existing /home is never erased"
+    ]]
+  ];
+
+  function featureCard() {
+    return '<div class="o-card o-feat"><h2>What Orbit ' + VERSION + " does</h2>" +
+      "<p>Already on Orbit? <code>sudo apt update &amp;&amp; sudo apt full-upgrade</code> brings " + VERSION + ". " +
+      'Each component in detail: <a href="https://github.com/julas23/orbit#readme">README</a>.</p>' +
+      FEATURES.map(function (f) {
+        return "<details><summary>" + esc(f[0]) + "</summary><ul>" +
+          f[1].map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></details>";
+      }).join("") + "</div>";
+  }
+
   function aptCard() {
     var cmd =
       "curl -fsSL " + REPO + "/orbit-archive-keyring.gpg \\\n" +
@@ -286,7 +360,7 @@
           var sum = names[e.name + ".sha256"];
           return isoCard(e, sum ? sum.href : null);
         }).join("") +
-        (top ? '<div id="o-teaser"></div>' + aptCard() : "") +
+        (top ? '<div id="o-teaser"></div>' + featureCard() + aptCard() : "") +
         (pics.length ? '<div class="o-card o-shots" id="o-gallery"><h2>' + pics.length + " pictures</h2>" + grid(pics) + "</div>" : "") +
         '<div class="o-list">' + rows + "</div>" +
         '<p class="o-foot"><a href="https://github.com/julas23/orbit">github.com/julas23/orbit</a></p>' +
