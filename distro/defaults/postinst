@@ -1,0 +1,10 @@
+#!/bin/sh
+# Firefox without Mozilla's telemetry, studies and sponsored tiles: a policy
+# of the machine, put there once. Whoever has a policy keeps it, and whoever
+# removes or changes this one is not asked again.
+set -e
+POLICY=/etc/firefox/policies/policies.json
+if [ "$1" = configure ] && dpkg --compare-versions "$2" lt 1.2.1 && [ ! -e "$POLICY" ]; then
+	mkdir -p "${POLICY%/*}"
+	install -m 644 /usr/share/orbit/firefox-policies.json "$POLICY"
+fi

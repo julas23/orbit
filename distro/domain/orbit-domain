@@ -113,6 +113,8 @@ umask 077; mkdir -p /etc/sssd
 	use_fully_qualified_names = False
 	fallback_homedir = /home/%u
 	default_shell = /bin/bash
+	# The domain's sudo rules are not asked for: --admins says who administers.
+	sudo_provider = none
 	access_provider = simple
 	simple_allow_groups = $allow
 	cache_credentials = $([ -n "$offline" ] && echo True || echo False)

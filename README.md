@@ -24,14 +24,16 @@ It is part of the [JUX](https://github.com/julas23/jux) desktop suite.
 - **You can check.** All of Orbit is free software (GPL): the code is here.
 
 What does go out is what you use: updates from the apt repository, the
-weather (Open-Meteo, and wttr.in to find the place from your address unless
-you set one), the live Earth wallpaper's clouds, the browser's block lists,
-and the AI agent, calendars and services you connect. Applications of
-others, such as Firefox, follow their own makers' policies.
+weather (asked of Open-Meteo; the place you choose is kept only on your
+computer, Orbit never receives it, and without one wttr.in finds it from
+your address), the live Earth wallpaper's clouds, the browser's block lists,
+and the AI agent, calendars and services you connect. Firefox comes
+with Mozilla's telemetry and studies turned off; other makers' applications
+follow their own policies.
 
 ## Status
 
-> **Status:** **Orbit 1.2** (December 2026), in daily use. **orbit-core** is the only session on the author's machines,
+> **Status:** **Orbit 1.2.1** (December 2026), in daily use. **orbit-core** is the only session on the author's machines,
 > taking the screen at boot (DRM/KMS), with several monitors and XWayland
 > for X programs, behind its own login and lock screen (orbit-greet), with
 > switching between users. It hosts the panel, the dock and every

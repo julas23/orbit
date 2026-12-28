@@ -4539,7 +4539,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-aigent"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "env_logger",
@@ -4558,7 +4558,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-app"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "env_logger",
@@ -4577,11 +4577,11 @@ dependencies = [
 
 [[package]]
 name = "orbit-audio"
-version = "1.2.0"
+version = "1.2.1"
 
 [[package]]
 name = "orbit-backend-wayland"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "gtk4",
@@ -4592,7 +4592,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-backend-x11"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "gdk4-x11",
@@ -4604,7 +4604,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-blink"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4626,7 +4626,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-calc"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "gtk4",
@@ -4637,7 +4637,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-clip"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4654,7 +4654,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-common"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "gtk4",
@@ -4667,7 +4667,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-core"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "glam",
@@ -4692,7 +4692,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-dock"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4707,7 +4707,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-edit"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4727,7 +4727,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-files"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4744,7 +4744,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-greet"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "async-channel",
  "env_logger",
@@ -4763,7 +4763,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-ipc"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -4771,7 +4771,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-local-station"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "env_logger",
@@ -4795,7 +4795,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-login"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "env_logger",
@@ -4809,7 +4809,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-markdown"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "gtk4",
  "orbit-app",
@@ -4818,7 +4818,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-mcp"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -4837,7 +4837,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-monitor"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "gtk4",
@@ -4849,7 +4849,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-notify"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4866,7 +4866,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-panel"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4892,7 +4892,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-pathfinder"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "aes",
  "anyhow",
@@ -4916,7 +4916,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-play"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4931,7 +4931,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-polkit"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4946,7 +4946,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-prompter"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "aes",
  "anyhow",
@@ -4966,7 +4966,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-protocols"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "rustix 1.1.5",
  "wayland-client",
@@ -4977,7 +4977,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-read"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "gtk4",
@@ -4990,7 +4990,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-remote-server"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -5019,7 +5019,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-run"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "env_logger",
  "gio-unix",
@@ -5032,7 +5032,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-safe"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -5052,7 +5052,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-services"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "libc",
  "serde",
@@ -5061,7 +5061,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-settings"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -5083,7 +5083,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-term"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -5099,7 +5099,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-view"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -5118,7 +5118,7 @@ dependencies = [
 
 [[package]]
 name = "orbit-wallpaper"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -5137,7 +5137,7 @@ dependencies = [
 
 [[package]]
 name = "orbitctl"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "orbit-ipc",
  "orbit-services",

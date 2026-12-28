@@ -1,0 +1,8 @@
+#!/bin/sh
+# The Firefox policy goes with the package, unless it was changed.
+set -e
+POLICY=/etc/firefox/policies/policies.json
+if [ "$1" = remove ] && cmp -s /usr/share/orbit/firefox-policies.json "$POLICY"; then
+	rm "$POLICY"
+	rmdir --ignore-fail-on-non-empty -p "${POLICY%/*}" 2>/dev/null || true
+fi

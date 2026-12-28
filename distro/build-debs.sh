@@ -136,6 +136,8 @@ mkdir -p "$dir/DEBIAN" "$dir/usr/share/applications" "$dir/usr/share/glib-2.0/sc
 "$ROOT/distro/defaults/mimeapps.sh" "$ROOT/data" > "$dir/usr/share/applications/orbit-mimeapps.list"
 cp "$ROOT/data/gsettings/90_orbit.gschema.override" "$dir/usr/share/glib-2.0/schemas/"
 cp "$ROOT/data/portals/orbit-portals.conf" "$dir/usr/share/xdg-desktop-portal/"
+install -D -m 644 "$ROOT/distro/defaults/firefox-policies.json" "$dir/usr/share/orbit/firefox-policies.json"
+install -m 755 "$ROOT/distro/defaults/postinst" "$ROOT/distro/defaults/prerm" "$dir/DEBIAN/"
 cp -r "$ROOT/examples" "$dir/usr/share/doc/orbit/examples"
 chmod -R u=rwX,go=rX "$dir/usr"
 dpkg-deb --root-owner-group -Zxz --build "$dir" "$OUT/orbit-defaults_${VERSION}_all.deb" >/dev/null
