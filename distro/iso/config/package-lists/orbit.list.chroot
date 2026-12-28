@@ -12,6 +12,9 @@ fonts-inter
 adwaita-qt
 adwaita-qt6
 
+# Login with a domain's accounts: off until `orbit-domain join`
+orbit-domain
+
 # Live system
 live-boot
 live-config

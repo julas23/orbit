@@ -73,7 +73,7 @@ use std::{
 };
 
 use home::Home;
-use orbit_login::{GREETER, Reply, Request, SOCKET, User};
+use orbit_login::{DOMAIN_AWAY, GREETER, Reply, Request, SOCKET, User};
 use serde::Deserialize;
 
 const CONFIG: &str = "/etc/orbit/login.yaml";
@@ -214,6 +214,27 @@ fn serve() -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+/// Whether this machine is of a domain (orbit-domain, SSSD) that does not
+/// answer.
+fn domain_away() -> bool {
+    let conf = std::fs::read_to_string("/etc/sssd/sssd.conf").unwrap_or_default();
+    let Some(domain) = conf.lines().find_map(|l| l.strip_prefix("domains = ")) else {
+        return false;
+    };
+    let status = Command::new("sssctl")
+        .args(["domain-status", "--online", domain.trim()])
+        .env("LC_ALL", "C")
+        .stdin(Stdio::null())
+        .output();
+    match status {
+        Ok(out) => String::from_utf8_lossy(&out.stdout).contains("Online status: Offline"),
+        Err(err) => {
+            log::warn!("sssctl: {err}");
+            false
+        }
+    }
 }
 
 impl Service {
@@ -495,6 +516,9 @@ impl Service {
             // business of whoever is at the screen.
             Err(err) if matches!(request, Request::Login { .. }) => {
                 log::warn!("{err}");
+                if domain_away() {
+                    return Reply::Refused(DOMAIN_AWAY.into());
+                }
                 std::thread::sleep(Duration::from_secs(2));
                 return Reply::Refused("Authentication failure".into());
             }
@@ -573,6 +597,11 @@ impl Service {
         }
         let refused = |service: &Self, why: String| {
             log::warn!("{}: refused: {why}", user.name);
+            // No one's fault: the domain's people have no one to ask.
+            let local = orbit_login::users().iter().any(|u| u.name == user.name);
+            if !local && domain_away() {
+                return Reply::Refused(DOMAIN_AWAY.into());
+            }
             let mut failures = service.failures.lock().unwrap_or_else(|e| e.into_inner());
             let entry = failures.entry(user.name.clone()).or_insert((0, Instant::now()));
             *entry = (entry.0 + 1, Instant::now());

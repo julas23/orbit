@@ -885,6 +885,7 @@ greet-password = Senha
 greet-checking = Verificando…
 greet-wrong = Senha incorreta
 greet-denied = Esta conta não pode usar este computador
+greet-domain = O domínio não responde: tente mais tarde
 greet-wait = Tente de novo em { $seconds } s
 greet-local = Local
 greet-remote = Remoto

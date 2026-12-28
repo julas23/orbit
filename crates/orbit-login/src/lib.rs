@@ -26,6 +26,9 @@ pub const SOCKET: &str = "/run/orbit/login.sock";
 /// or while no one is logged in where the seat asks for a name.
 pub const GREETER: &str = "orbit-greeter";
 
+/// `Reply::Refused` when the domain, not the password, is the trouble.
+pub const DOMAIN_AWAY: &str = "The domain does not answer";
+
 const CONFIG: &str = "/etc/orbit/login.yaml";
 
 /// A switch waits for PAM (a wrong password, a couple of seconds) and

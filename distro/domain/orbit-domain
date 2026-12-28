@@ -92,7 +92,7 @@ umask 077; mkdir -p /etc/sssd
 	# Written by orbit-domain.
 	[sssd]
 	domains = $domain
-	services = nss, pam
+	services = nss, pam, ifp
 
 	[domain/$domain]
 	id_provider = ad

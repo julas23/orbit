@@ -1,5 +1,5 @@
 Section: admin
-Depends: sssd-ad, sssd-tools, adcli, libnss-sss, libpam-sss, libpam-runtime, sudo, orbit-login
+Depends: sssd-ad, sssd-dbus, sssd-tools, adcli, libnss-sss, libpam-sss, libpam-runtime, sudo, orbit-login
 Description: Orbit: this machine in an Active Directory
  The people of a domain log in at Orbit's greeter with their own names and
  passwords, those of one group only; another group may administer the

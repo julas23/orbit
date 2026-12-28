@@ -684,6 +684,8 @@ impl Greet {
             tr("greet-wrong")
         } else if why.contains("Permission denied") {
             tr("greet-denied")
+        } else if why == orbit_login::DOMAIN_AWAY {
+            tr("greet-domain")
         } else {
             why.to_owned()
         };
