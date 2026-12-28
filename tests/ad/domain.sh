@@ -27,6 +27,18 @@ if [ ! -e /var/lib/samba/private/krb5.conf ]; then
     --adminpass="$(cat "$here/administrator.password")" --option="vfs objects = dfs_samba4 acl_xattr xattr_tdb" --option="dns forwarder = $forward" >/tmp/provision.log 2>&1 || { tail -15 /tmp/provision.log; exit 1; }
 fi
 cp /var/lib/samba/private/krb5.conf /etc/krb5.conf
+# Its certificate, by an authority of the lab's own, naming the server as
+# clients check it (Samba's own names it the old way): /etc/samba/tls/ca.pem
+# is what they are to believe.
+T=/etc/samba/tls; host=$(hostname).ad.orbit.test
+if [ ! -s $T/cert.pem ]; then
+  mkdir -p -m 700 $T; p="-newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes"
+  openssl req -x509 $p -days 825 -subj "/CN=Orbit lab directory authority" -keyout $T/ca.key -out $T/ca.pem -addext keyUsage=critical,keyCertSign,cRLSign 2>/dev/null
+  openssl req $p -subj "/CN=$host" -keyout $T/key.pem -out $T/csr 2>/dev/null
+  openssl x509 -req -in $T/csr -CA $T/ca.pem -CAkey $T/ca.key -days 825 -out $T/cert.pem -extfile <(printf 'subjectAltName=DNS:%s,DNS:ad.orbit.test\nextendedKeyUsage=serverAuth\n' "$host") 2>/dev/null
+  chmod 600 $T/*.key $T/key.pem; rm $T/csr
+fi
+grep -q 'tls certfile' /etc/samba/smb.conf || sed -i "/^\[global\]/a\\tls enabled = yes\ntls cafile = $T/ca.pem\ntls certfile = $T/cert.pem\ntls keyfile = $T/key.pem" /etc/samba/smb.conf
 systemctl unmask -q samba-ad-dc; systemctl enable -q samba-ad-dc; systemctl restart samba-ad-dc; sleep 4
 printf 'search ad.orbit.test\nnameserver 127.0.0.1\n' > /etc/resolv.conf
 for g in Orbit-Users Orbit-Admins; do samba-tool group show $g >/dev/null 2>&1 || samba-tool group add $g; done
