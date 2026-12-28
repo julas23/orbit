@@ -67,6 +67,11 @@ window.orbit-greet .password {
   border: 1px solid @orbit_border;
 }
 
+/* The name, where the seat asks for one. */
+window.orbit-greet .user {
+  margin-bottom: 10px;
+}
+
 window.orbit-greet .password:focus-within {
   border-color: @orbit_accent;
 }

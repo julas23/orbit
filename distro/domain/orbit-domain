@@ -13,8 +13,11 @@
 # --offline the last good password goes on working this many days with the
 #           domain out of reach; without it, never
 set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
 LOGIN=/etc/orbit/login.yaml SSSD=/etc/sssd/sssd.conf
-SUDO=/etc/sudoers.d/orbit-domain POLKIT=/etc/polkit-1/rules.d/40-orbit-domain.rules
+SUDO=/etc/sudoers.d/orbit-domain
+# Before Debian's own (40-debian-sudo): the first rule to answer is the one.
+POLKIT=/etc/polkit-1/rules.d/30-orbit-domain.rules
 die() { echo "orbit-domain: $*" >&2; exit 1; }
 usage() { sed -n '3,17s/^# \{0,1\}//p' "$0"; exit "${1:-0}"; }
 # What goes into configuration files: letters, digits and a few signs.

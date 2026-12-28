@@ -10,6 +10,3 @@ vt: 1
 # An encrypted /home: its /etc/crypttab entry. While it is shut the
 # greeter's session is on screen, and the default user's password opens it.
 # home: home
-# No one's session at boot: the screen asks for a name and a password, of
-# this machine or of its domain (`user` is then not used).
-# greeter: true

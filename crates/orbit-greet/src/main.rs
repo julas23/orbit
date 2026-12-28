@@ -682,6 +682,8 @@ impl Greet {
     fn refused(self: &Rc<Self>, why: &str, wait: u64) {
         let text = if why.contains("Authentication failure") {
             tr("greet-wrong")
+        } else if why.contains("Permission denied") {
+            tr("greet-denied")
         } else {
             why.to_owned()
         };

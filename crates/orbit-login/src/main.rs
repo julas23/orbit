@@ -201,7 +201,10 @@ fn serve() -> anyhow::Result<()> {
     std::fs::set_permissions(SOCKET, std::fs::Permissions::from_mode(0o666))?;
 
     service.adopt();
-    service.open_default().map_err(|e| anyhow::anyhow!(e))?;
+    // No one is asked to log in over a session taken back.
+    if !service.greets() || service.anyone().is_none() {
+        service.open_default().map_err(|e| anyhow::anyhow!(e))?;
+    }
     log::info!("listening on {SOCKET}");
     // One request at a time: a check waits for PAM anyway.
     for stream in listener.incoming() {
@@ -222,6 +225,12 @@ impl Service {
     /// Whether a login is asked for, with no one's session waiting.
     fn greets(&self) -> bool {
         self.config.greeter || self.home_shut()
+    }
+
+    /// Someone's session, the greeter's aside.
+    fn anyone(&self) -> Option<String> {
+        let sessions = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
+        sessions.keys().find(|k| *k != GREETER).cloned()
     }
 
     /// The session of the screen at boot, on the default console: the
@@ -377,8 +386,7 @@ impl Service {
     fn ended(self: &Arc<Self>, name: &str, ran: Duration, status: &str) {
         self.sessions.lock().unwrap_or_else(|e| e.into_inner()).remove(name);
         log::info!("{name}: the session ended after {} s ({status})", ran.as_secs());
-        let alone = self.sessions.lock().unwrap_or_else(|e| e.into_inner()).is_empty();
-        if name == GREETER && (!self.greets() || !alone) {
+        if name == GREETER && (!self.greets() || self.anyone().is_some()) {
             // Ended by a login: the user's session is on screen.
             self.show_something();
             return;
@@ -416,6 +424,12 @@ impl Service {
             .values()
             .any(|s| s.id.as_deref() == Some(&active))
         {
+            return;
+        }
+        if self.greets()
+            && let Some(id) = self.anyone().and_then(|key| self.session_id(&key))
+        {
+            activate(&id);
             return;
         }
         if self.default_key().is_none()

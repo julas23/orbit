@@ -892,6 +892,7 @@ greet-user = User
 greet-password = Password
 greet-checking = Checking…
 greet-wrong = Wrong password
+greet-denied = This account may not use this computer
 greet-wait = Try again in { $seconds } s
 greet-local = Local
 greet-remote = Remote
