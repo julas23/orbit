@@ -22,6 +22,7 @@ mod apps;
 mod desktop;
 mod input;
 mod keys;
+mod limits;
 mod screen;
 
 use std::{
@@ -284,6 +285,7 @@ fn tools() -> Value {
 impl Server {
     fn call(&mut self, name: &str, args: &Value) -> Reply {
         let num = |k: &str| args[k].as_f64().ok_or_else(|| format!("{name} needs {k}"));
+        limits::check(name)?;
         match name {
             "desktop" => desktop::summary().map(|s| vec![text(s)]).map_err(|e| e.to_string()),
             "screenshot" => self.screenshot(args["output"].as_str(), args["window"].as_i64()),

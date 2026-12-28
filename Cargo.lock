@@ -4827,6 +4827,7 @@ dependencies = [
  "rustix 1.1.5",
  "serde",
  "serde_json",
+ "serde_yaml_ng",
  "wayland-client",
  "wayland-protocols-misc",
  "wayland-protocols-wlr",

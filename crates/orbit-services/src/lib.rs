@@ -26,6 +26,7 @@ use serde::Serialize;
 
 pub mod accounts;
 pub mod boot;
+pub mod domain;
 pub mod drives;
 pub mod updates;
 

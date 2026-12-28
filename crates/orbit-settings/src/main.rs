@@ -18,6 +18,7 @@ mod a11y;
 mod about;
 mod advanced;
 mod agent;
+mod agents_page;
 mod appearance;
 mod apps_page;
 mod bluetooth;
@@ -171,6 +172,7 @@ fn build(app: &gtk::Application, dir: &ConfigDir) -> gtk::Stack {
             "dock" => dock_page::page(dir),
             "notifications" => notify_page::page(dir),
             "apps" => apps_page::page(dir),
+            "agents" => agents_page::page(dir),
             "users" => users::page(),
             "lock" => lock_page::page(dir),
             "privacy" => privacy::page(dir),

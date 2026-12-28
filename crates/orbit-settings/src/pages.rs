@@ -138,7 +138,7 @@ pub const PAGES: &[Page] = &[
         title: "settings-users",
         icon: "system-users-symbolic",
         keywords: "settings-users-keywords",
-        options: &["settings-users-password", "settings-users-picture", "settings-users-add", "settings-users-admin", "settings-users-groups", "settings-users-boot"],
+        options: &["settings-users-password", "settings-users-picture", "settings-users-add", "settings-users-admin", "settings-users-groups", "settings-users-boot", "settings-domain"],
     },
     Page {
         id: "lock",
@@ -263,6 +263,14 @@ pub const PAGES: &[Page] = &[
         icon: "preferences-desktop-keyboard-shortcuts-symbolic",
         keywords: "settings-keys-keywords",
         options: &["settings-keys-mod", "settings-keys-add"],
+    },
+    Page {
+        id: "agents",
+        group: Group::Orbit,
+        title: "settings-agents",
+        icon: "applications-engineering-symbolic",
+        keywords: "settings-agents-keywords",
+        options: &["settings-agents-enabled", "settings-agents-see", "settings-agents-control", "settings-agents-windows", "settings-agents-clipboard", "settings-agents-list"],
     },
     Page {
         id: "services",

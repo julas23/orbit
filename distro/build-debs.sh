@@ -183,6 +183,8 @@ mkdir -p "$dir/DEBIAN" "$dir/usr/sbin" "$dir/usr/share/doc/orbit-domain"
     cat "$ROOT/distro/domain/control"
 } > "$dir/DEBIAN/control"
 cp "$ROOT/distro/domain/orbit-domain" "$dir/usr/sbin/"
+mkdir -p "$dir/usr/share/polkit-1/actions"
+cp "$ROOT/data/polkit/io.github.julas23.orbit.domain.policy" "$dir/usr/share/polkit-1/actions/"
 cp "$ROOT/LICENSE" "$dir/usr/share/doc/orbit-domain/copyright"
 chmod -R u=rwX,go=rX "$dir"
 dpkg-deb --root-owner-group -Zxz --build "$dir" "$OUT/orbit-domain_${VERSION}_all.deb" >/dev/null

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- This machine in a domain, or out of it (orbit-domain), from
+     Orbit-Settings' Users and groups page. An administrator's password,
+     each time: it says who may log in and who administers. -->
+<policyconfig>
+  <vendor>Orbit</vendor>
+  <vendor_url>https://github.com/julas23/orbit</vendor_url>
+  <action id="io.github.julas23.orbit.domain">
+    <description>Change this machine's domain</description>
+    <description xml:lang="pt_BR">Alterar o domínio desta máquina</description>
+    <message>Changing this machine's domain needs the password of one of its administrators</message>
+    <message xml:lang="pt_BR">Alterar o domínio desta máquina pede a senha de um administrador dela</message>
+    <icon_name>system-users</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/sbin/orbit-domain</annotate>
+  </action>
+</policyconfig>

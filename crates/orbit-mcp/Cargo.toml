@@ -23,6 +23,7 @@ assets = [
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+serde_yaml_ng.workspace = true
 orbit-ipc.workspace = true
 wayland-client.workspace = true
 wayland-protocols-wlr.workspace = true

@@ -5,13 +5,17 @@
 //! password through `passwd` (crate::passwd). The machine's: people added
 //! and removed, administrators, another's password, groups and who is in
 //! them, the session opened at boot — orbit-accounts-helper, under pkexec
-//! (orbit_services::accounts).
+//! (orbit_services::accounts). And the domain whose people log in here
+//! too — orbit-domain, under pkexec (orbit_services::domain).
 
 use std::{path::PathBuf, rc::Rc};
 
 use gtk::{gdk_pixbuf::Pixbuf, gio, glib, prelude::*};
 use orbit_app::i18n::tr;
-use orbit_services::accounts::{self, ADMIN_GROUP, Person, Step};
+use orbit_services::{
+    accounts::{self, ADMIN_GROUP, Person, Step},
+    domain::{self, Domain, Rules},
+};
 
 use crate::{dbus, passwd};
 
@@ -127,7 +131,12 @@ impl Page {
         }
         self.content.append(&self.people(&people));
         self.content.append(&self.groups(&people));
-        if let Some(boot) = self.boot(&people) {
+        let domain = domain::current();
+        self.content.append(&self.domain(domain.as_ref()));
+        // In a domain the machine asks for a name at boot.
+        if domain.is_none()
+            && let Some(boot) = self.boot(&people)
+        {
             self.content.append(&boot);
         }
     }
@@ -549,6 +558,174 @@ impl Page {
                 page.helper(steps, None);
             }
             window2.close();
+        });
+        window.present();
+    }
+
+    /// The domain (Active Directory) whose people log in here too.
+    fn domain(self: &Rc<Self>, now: Option<&Domain>) -> gtk::Box {
+        let card = crate::power_card(&tr("settings-domain"));
+        let about = |text: &str| {
+            let label = gtk::Label::builder().label(text).xalign(0.0).wrap(true).css_classes(["dim"]).build();
+            card.append(&label);
+        };
+        if !domain::installed() {
+            about(&tr("settings-domain-missing"));
+            return card;
+        }
+        let buttons = gtk::Box::builder().spacing(10).halign(gtk::Align::End).build();
+        match now {
+            None => {
+                about(&tr("settings-domain-tip"));
+                let join = gtk::Button::with_label(&tr("settings-domain-join"));
+                join.add_css_class("suggested-action");
+                let page = self.clone();
+                join.connect_clicked(move |b| page.domain_rules(b, None));
+                buttons.append(&join);
+            }
+            Some(now) => {
+                let value = |text: &str| gtk::Label::builder().label(text).xalign(1.0).wrap(true).selectable(true).build();
+                let rules = &now.rules;
+                let admins = if rules.admins.is_empty() { tr("settings-domain-no-one") } else { rules.admins.clone() };
+                let offline = if rules.offline == 0 { tr("settings-domain-never") } else { rules.offline.to_string() };
+                card.append(&crate::row(&tr("settings-domain-name"), &value(&now.name)));
+                card.append(&crate::row(&tr("settings-domain-allow"), &value(&rules.allow)));
+                card.append(&crate::row(&tr("settings-domain-admins"), &value(&admins)));
+                card.append(&crate::row(&tr("settings-domain-offline"), &value(&offline)));
+                let leave = gtk::Button::with_label(&tr("settings-domain-leave"));
+                let page = self.clone();
+                let name = now.name.clone();
+                leave.connect_clicked(move |b| page.domain_leave(b, &name));
+                let change = gtk::Button::with_label(&tr("settings-domain-change"));
+                let page = self.clone();
+                let now = now.clone();
+                change.connect_clicked(move |b| page.domain_rules(b, Some(&now)));
+                buttons.append(&leave);
+                buttons.append(&change);
+            }
+        }
+        card.append(&buttons);
+        card
+    }
+
+    /// Runs one of `orbit-domain`'s commands (polkit asks for the password
+    /// first): `window` stays until it is done, and says why if it is not.
+    fn domain_run(
+        self: &Rc<Self>,
+        window: &gtk::Window,
+        note: &gtk::Label,
+        ok: &gtk::Button,
+        done: String,
+        work: impl FnOnce() -> Result<String, String> + Send + 'static,
+    ) {
+        ok.set_sensitive(false);
+        crate::say(note, &tr("settings-domain-working"));
+        let (page, window, note, ok) = (self.clone(), window.clone(), note.clone(), ok.clone());
+        glib::spawn_future_local(async move {
+            let result = gio::spawn_blocking(work).await.unwrap_or_else(|_| Err("orbit-domain".into()));
+            ok.set_sensitive(true);
+            match result {
+                Ok(warning) => {
+                    let warned = warning.contains("knows no group");
+                    page.say(&if warned { tr("settings-domain-no-group") } else { done });
+                    page.fill();
+                    window.close();
+                }
+                Err(why) => {
+                    log::warn!("orbit-domain: {why}");
+                    let known = [
+                        ("does not answer", "settings-domain-no-answer"),
+                        ("did not take this machine", "settings-domain-refused"),
+                        ("no local administrator", "settings-domain-no-admin"),
+                        ("not authorised", "settings-domain-not-authorised"),
+                    ];
+                    let text = known.iter().find(|(said, _)| why.contains(said)).map(|(_, id)| tr(id));
+                    crate::say(&note, &text.unwrap_or(why));
+                }
+            }
+        });
+    }
+
+    /// The domain to enter, or (`now`) who the one it is in lets in.
+    fn domain_rules(self: &Rc<Self>, over: &gtk::Button, now: Option<&Domain>) {
+        let title = if now.is_some() { "settings-domain-change" } else { "settings-domain-join" };
+        let (window, body, buttons) = dialog(over, &tr(title));
+        let entry = |id: &str, text: &str| {
+            let e = gtk::Entry::builder().placeholder_text(tr(id)).text(text).hexpand(true).build();
+            e.set_tooltip_text(Some(&tr(id)));
+            e
+        };
+        let rules = now.map(|n| n.rules.clone()).unwrap_or_default();
+        let name = entry("settings-domain-name-hint", "");
+        let user = entry("settings-domain-user", "");
+        let password = password_entry(&tr("settings-domain-password"));
+        let allow = entry("settings-domain-allow", &rules.allow);
+        let admins = entry("settings-domain-admins-hint", &rules.admins);
+        let offline = gtk::SpinButton::with_range(0.0, 999.0, 1.0);
+        offline.set_value(f64::from(rules.offline));
+        let note = crate::message();
+        if now.is_none() {
+            for w in [name.upcast_ref::<gtk::Widget>(), user.upcast_ref(), password.upcast_ref()] {
+                body.append(w);
+            }
+        }
+        body.append(&allow);
+        body.append(&admins);
+        body.append(&crate::row(&tr("settings-domain-offline"), &offline));
+        body.append(&gtk::Label::builder().label(tr("settings-domain-offline-tip")).xalign(0.0).wrap(true).css_classes(["dim"]).build());
+        body.append(&note);
+        let ok = gtk::Button::with_label(&tr(if now.is_some() { "settings-users-save" } else { "settings-domain-enter" }));
+        ok.add_css_class("suggested-action");
+        buttons.append(&ok);
+        let (page, joining, window2) = (self.clone(), now.is_none(), window.clone());
+        ok.connect_clicked(move |ok| {
+            let typed = |e: &gtk::Entry| e.text().trim().to_owned();
+            let rules = Rules { allow: typed(&allow), admins: typed(&admins), offline: offline.value_as_int() as u32 };
+            let (name, user, secret) = (typed(&name), typed(&user), password.text().to_string());
+            let wrong = if joining && !domain::valid_domain(&name) {
+                Some("settings-domain-bad-name")
+            } else if joining && (!domain::valid_name(&user) || secret.is_empty()) {
+                Some("settings-domain-bad-user")
+            } else if !domain::valid_name(&rules.allow) || !(rules.admins.is_empty() || domain::valid_name(&rules.admins)) {
+                Some("settings-domain-bad-group")
+            } else {
+                None
+            };
+            if let Some(id) = wrong {
+                crate::say(&note, &tr(id));
+                return;
+            }
+            if joining {
+                let done = tr("settings-domain-joined");
+                page.domain_run(&window2, &note, ok, done, move || domain::join(&name, &user, &secret, &rules));
+            } else {
+                page.domain_run(&window2, &note, ok, String::new(), move || domain::set(&rules));
+            }
+        });
+        window.present();
+    }
+
+    fn domain_leave(self: &Rc<Self>, over: &gtk::Button, name: &str) {
+        let (window, body, buttons) = dialog(over, &tr("settings-domain-leave"));
+        let tip = tr("settings-domain-leave-tip").replace("{name}", name);
+        body.append(&gtk::Label::builder().label(tip).xalign(0.0).wrap(true).build());
+        let user = gtk::Entry::builder().placeholder_text(tr("settings-domain-user")).hexpand(true).build();
+        let password = password_entry(&tr("settings-domain-password"));
+        let note = crate::message();
+        body.append(&user);
+        body.append(&password);
+        body.append(&note);
+        let ok = gtk::Button::with_label(&tr("settings-domain-leave"));
+        ok.add_css_class("destructive-action");
+        buttons.append(&ok);
+        let (page, window2) = (self.clone(), window.clone());
+        ok.connect_clicked(move |ok| {
+            let (user, secret) = (user.text().trim().to_owned(), password.text().to_string());
+            if !user.is_empty() && (!domain::valid_name(&user) || secret.is_empty()) {
+                crate::say(&note, &tr("settings-domain-bad-user"));
+                return;
+            }
+            page.domain_run(&window2, &note, ok, String::new(), move || domain::leave(&user, &secret));
         });
         window.present();
     }

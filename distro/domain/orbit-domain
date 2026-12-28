@@ -4,22 +4,26 @@
 #
 #   orbit-domain join DOMAIN --user ADMIN --allow GROUP [--admins GROUP]
 #                     [--offline DAYS]      ADMIN's password asked, or on stdin
+#   orbit-domain set --allow GROUP [--admins GROUP] [--offline DAYS]
 #   orbit-domain leave [--user ADMIN]
 #   orbit-domain status
 #
 # --allow   only this group's people may log in (one is always named: a
 #           machine any account of the domain can enter is never the default)
 # --admins  this group's people administer the machine (sudo, polkit)
+# set changes these three on a machine already in: what is not given is off.
 # --offline the last good password goes on working this many days with the
 #           domain out of reach; without it, never
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
+# What Orbit-Settings shows, for anyone to read: no secret in it.
+SHOWN=/etc/orbit/domain.yaml
 LOGIN=/etc/orbit/login.yaml SSSD=/etc/sssd/sssd.conf
 SUDO=/etc/sudoers.d/orbit-domain
 # Before Debian's own (40-debian-sudo): the first rule to answer is the one.
 POLKIT=/etc/polkit-1/rules.d/30-orbit-domain.rules
 die() { echo "orbit-domain: $*" >&2; exit 1; }
-usage() { sed -n '3,17s/^# \{0,1\}//p' "$0"; exit "${1:-0}"; }
+usage() { sed -n '2,18s/^# \{0,1\}//p' "$0"; exit "${1:-0}"; }
 # What goes into configuration files: letters, digits and a few signs.
 plain() { [[ $2 =~ ^[A-Za-z0-9][A-Za-z0-9._\ -]*$ ]] || die "$1: not a name: $2"; }
 greeter() {
@@ -36,7 +40,7 @@ status)
 	[ ! -e "$SUDO" ] || echo "administrators: $(sed -n 's/^%\(.*\) ALL=.*/\1/p' "$SUDO" | sed 's/\\//g')"
 	sssctl domain-status "$domain" 2>/dev/null | sed -n '1p'
 	exit ;;
-join|leave) command=$1; shift ;;
+join|set|leave) command=$1; shift ;;
 -h|--help) usage ;;
 *) usage 2 >&2 ;;
 esac
@@ -65,26 +69,34 @@ if [ "$command" = leave ]; then
 	if [ -n "$user" ]; then
 		if [ -t 0 ]; then adcli delete-computer --domain "$domain" -U "$user"; else adcli delete-computer --domain "$domain" -U "$user" --stdin-password; fi || echo "its account stays in the domain: remove it there" >&2
 	fi
-	rm -f "$SSSD" /etc/krb5.keytab; rm -rf /var/lib/sss/db/* /var/lib/sss/mc/*
+	rm -f "$SSSD" "$SHOWN" /etc/krb5.keytab; rm -rf /var/lib/sss/db/* /var/lib/sss/mc/*
 	pam-auth-update --package --disable mkhomedir
 	echo "out of $domain; the homes of its people stay in /home"
 	exit
 fi
 
-[ -n "$user" ] || die "join needs --user"
-[ -n "$allow" ] || die "join needs --allow: the group whose people may log in"
-[ ! -e "$SSSD" ] || die "in a domain already (orbit-domain leave)"
+[ -n "$allow" ] || die "$command needs --allow: the group whose people may log in"
+if [ "$command" = join ]; then
+	[ -n "$user" ] || die "join needs --user"
+	[ ! -e "$SSSD" ] || die "in a domain already (orbit-domain leave)"
+else
+	[ -e "$SSSD" ] || die "not in a domain"
+	domain=$(sed -n 's/^domains = //p' "$SSSD")
+fi
 plain domain "$domain"; plain --allow "$allow"; [ -z "$admins" ] || plain --admins "$admins"
 [[ -z $offline || $offline =~ ^[1-9][0-9]{0,2}$ ]] || die "--offline: days, 1 to 999"
+domain=${domain,,}; realm=${domain^^}
+
+if [ "$command" = join ]; then
 # Without someone of this machine's own, a domain out of reach locks
 # everyone out.
 members=$(getent group sudo | cut -d: -f4)
 [ -n "$members" ] || die "no local administrator: make one first, for when the domain is out of reach"
-domain=${domain,,}; realm=${domain^^}
 adcli info "$domain" >/dev/null || die "$domain does not answer (is this machine's DNS the domain's?)"
 
 join=(adcli join --domain "$domain" --domain-realm "$realm" -U "$user" --os-name "Orbit Linux" --os-version "$(. /etc/os-release; echo "${VERSION_ID:-}")")
 if [ -t 0 ]; then "${join[@]}"; else "${join[@]}" --stdin-password; fi || die "the domain did not take this machine"
+fi
 
 umask 077; mkdir -p /etc/sssd
 {
@@ -107,7 +119,8 @@ umask 077; mkdir -p /etc/sssd
 	dyndns_update = False
 	C
 	[ -z "$offline" ] || printf '\n[pam]\noffline_credentials_expiration = %s\n' "$offline"
-} > "$SSSD"
+} > "$SSSD.new"
+mv "$SSSD.new" "$SSSD"
 chown root:root "$SSSD"; [ -z "$(getent passwd sssd)" ] || chown root:sssd "$SSSD"; chmod 640 "$SSSD"
 umask 022
 pam-auth-update --package --enable mkhomedir
@@ -122,8 +135,12 @@ if [ -n "$admins" ]; then
 	J
 	chmod 644 "$POLKIT"
 fi
+[ -n "$admins" ] || rm -f "$SUDO" "$POLKIT"
+printf 'domain: %s\nallow: %s\nadmins: %s\noffline: %s\n' "$domain" "$allow" "$admins" "${offline:-0}" > "$SHOWN"
+chmod 644 "$SHOWN"
 systemctl enable -q sssd; systemctl restart sssd
 for _ in $(seq 20); do getent group "$allow" >/dev/null && break; sleep 1; done
 getent group "$allow" >/dev/null || echo "orbit-domain: warning: the domain knows no group $allow: no one can log in" >&2
 greeter on
+[ "$command" = join ] || { echo "changed"; exit; }
 echo "in $domain; from the next start the screen asks for a name and a password"
