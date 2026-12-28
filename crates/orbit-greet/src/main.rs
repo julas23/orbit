@@ -23,7 +23,9 @@
 //! encrypted `/home` is shut and no one's session can start), the card is
 //! for the default user of Orbit-Login, the others below, and the
 //! password goes to Orbit-Login, which opens `/home` with it and shows
-//! that user's session; the greeter's ends.
+//! that user's session; the greeter's ends. Where the seat asks for a name
+//! (`greeter: true` of Orbit-Login: a machine of a domain) the card has a
+//! field for it, and shows no one.
 //!
 //! It stays running between locks: at each `locked` the field is emptied
 //! and ready. Wrong passwords wait longer each time. Run anywhere else it
@@ -117,6 +119,8 @@ struct Greet {
     people: Vec<orbit_login::User>,
     avatar: gtk::Image,
     name: gtk::Label,
+    /// The greeter's field for a name, where the seat asks for one.
+    typed: Option<gtk::Entry>,
     real_name: Option<String>,
     others: gtk::Box,
     /// Local or Remote, when the station can be opened.
@@ -272,8 +276,18 @@ fn build(app: &gtk::Application, display: &gdk::Display, power: power::Config) {
     } else {
         Vec::new()
     };
-    // A session of no one who can log in is the greeter's.
-    let greeter = !people.is_empty() && !people.iter().any(|p| p.name == user);
+    let greeter = user == orbit_login::GREETER && link.is_some() && orbit_login::available();
+    let typed = (greeter && (orbit_login::asks_name() || people.is_empty())).then(|| {
+        let entry = gtk::Entry::builder()
+            .placeholder_text(tr("greet-user"))
+            .input_purpose(gtk::InputPurpose::Name)
+            .css_classes(["password", "user"])
+            .build();
+        login.insert_child_after(&entry, Some(&name));
+        name.set_visible(false);
+        entry
+    });
+    let people = if typed.is_some() { Vec::new() } else { people };
     let people = if greeter || (power.people && people.len() > 1 && people.iter().any(|p| p.name == user)) {
         people
     } else {
@@ -291,6 +305,7 @@ fn build(app: &gtk::Application, display: &gdk::Display, power: power::Config) {
         people,
         avatar,
         name,
+        typed: typed.clone(),
         real_name,
         others,
         modes,
@@ -348,7 +363,14 @@ fn build(app: &gtk::Application, display: &gdk::Display, power: power::Config) {
         let greet = greet.clone();
         link.watch(move |event| greet.event(event));
     }
-    if greeter {
+    if let Some(typed) = &typed {
+        let password = password.clone();
+        typed.connect_activate(move |typed| {
+            if !typed.text().trim().is_empty() {
+                password.grab_focus();
+            }
+        });
+    } else if greeter {
         let first = orbit_login::default_user().filter(|d| greet.people.iter().any(|p| &p.name == d));
         let first = first.unwrap_or_else(|| greet.people[0].name.clone());
         greet.choose(&first);
@@ -356,10 +378,26 @@ fn build(app: &gtk::Application, display: &gdk::Display, power: power::Config) {
         greet.show_others();
     }
     window.present();
-    password.grab_focus();
+    greet.focus();
 }
 
 impl Greet {
+    /// To the first field still to fill.
+    fn focus(&self) {
+        match &self.typed {
+            Some(typed) if typed.text().trim().is_empty() => typed.grab_focus(),
+            _ => self.password.grab_focus(),
+        };
+    }
+
+    /// The fields taken or not, while a check or a wait goes on.
+    fn open(&self, open: bool) {
+        self.password.set_sensitive(open);
+        if let Some(typed) = &self.typed {
+            typed.set_sensitive(open);
+        }
+    }
+
     /// The core locked or unlocked.
     fn event(self: &Rc<Self>, event: Event) {
         log::info!("{event:?}");
@@ -371,8 +409,11 @@ impl Greet {
         if event == Event::Locked && !self.busy.get() {
             self.choose_local();
             self.message.set_text("");
-            self.password.set_sensitive(true);
-            self.password.grab_focus();
+            if let Some(typed) = &self.typed {
+                typed.set_text("");
+            }
+            self.open(true);
+            self.focus();
         }
     }
 
@@ -408,7 +449,7 @@ impl Greet {
         }
         self.pages.set_visible_child_name("login");
         if self.password.is_sensitive() {
-            self.password.grab_focus();
+            self.focus();
         }
     }
 
@@ -418,13 +459,21 @@ impl Greet {
         if self.busy.get() {
             return;
         }
+        if let Some(typed) = &self.typed {
+            let name = typed.text().trim().to_owned();
+            if name.is_empty() {
+                typed.grab_focus();
+                return;
+            }
+            *self.chosen.borrow_mut() = name;
+        }
         let password = self.password.text().to_string();
         self.password.set_text("");
         if password.is_empty() {
             return;
         }
         self.busy.set(true);
-        self.password.set_sensitive(false);
+        self.open(false);
         self.message.set_text(&tr("greet-checking"));
         let user = self.chosen.borrow().clone();
         if user != self.me {
@@ -477,7 +526,7 @@ impl Greet {
                     greet.failures.set(0);
                     greet.busy.set(false);
                     greet.message.set_text("");
-                    greet.password.set_sensitive(true);
+                    greet.open(true);
                     greet.choose(&greet.me.clone());
                 }
                 Ok(orbit_login::Reply::Refused(why)) => greet.checked(Err(pam::Refused(why))),
@@ -512,7 +561,7 @@ impl Greet {
                     greet.failures.set(0);
                     greet.busy.set(false);
                     greet.message.set_text("");
-                    greet.password.set_sensitive(true);
+                    greet.open(true);
                     greet.choose_local();
                 }
                 Ok(orbit_login::Reply::Refused(why)) => greet.checked(Err(pam::Refused(why))),
@@ -566,7 +615,7 @@ impl Greet {
         self.message.set_text("");
         self.show_others();
         if self.password.is_sensitive() {
-            self.password.grab_focus();
+            self.focus();
         }
     }
 
@@ -610,7 +659,7 @@ impl Greet {
                 self.failures.set(0);
                 self.busy.set(false);
                 self.message.set_text("");
-                self.password.set_sensitive(true);
+                self.open(true);
                 match &self.link {
                     Some(link) => link.unlock(),
                     None => self.app.quit(),
@@ -639,8 +688,8 @@ impl Greet {
         if wait == 0 {
             self.message.set_text(&text);
             self.busy.set(false);
-            self.password.set_sensitive(true);
-            self.password.grab_focus();
+            self.open(true);
+            self.focus();
             return;
         }
         let left = Cell::new(wait);
@@ -653,8 +702,8 @@ impl Greet {
             if left.get() == 0 {
                 greet.message.set_text(&text);
                 greet.busy.set(false);
-                greet.password.set_sensitive(true);
-                greet.password.grab_focus();
+                greet.open(true);
+                greet.focus();
                 return glib::ControlFlow::Break;
             }
             left.set(left.get() - 1);

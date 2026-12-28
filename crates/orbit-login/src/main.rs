@@ -28,6 +28,12 @@
 //! From then on all is as without encryption: `/home` stays open until
 //! the machine goes down.
 //!
+//! With `greeter: true` (a machine of a domain, or of many people) no one's
+//! session waits at boot: the greeter's asks for a name and a password.
+//! The password is checked, and the account allowed in, before anything of
+//! that person is opened or made; when their session ends the greeter
+//! comes back.
+//!
 //! Started again (an upgrade, a crash) with sessions open, it takes them
 //! back as its own (`adopt.rs`) and opens nothing over them.
 //!
@@ -40,6 +46,7 @@
 //!   user: juliano                 opened at boot
 //!   command: orbit-core --locked  run through the user's login shell
 //!   vt: 1                         the default user's console
+//!   greeter: false                ask for a name instead (then no `user`)
 //!   station: orbit-local-station  the remote session's command
 //!   home: home                    the /etc/crypttab entry of an encrypted
 //!                                 /home (none: not encrypted)
@@ -89,6 +96,7 @@ struct Config {
     vt: u32,
     station: String,
     home: Option<String>,
+    greeter: bool,
 }
 
 impl Default for Config {
@@ -99,6 +107,7 @@ impl Default for Config {
             vt: 1,
             station: "orbit-local-station".into(),
             home: None,
+            greeter: false,
         }
     }
 }
@@ -163,15 +172,18 @@ fn serve() -> anyhow::Result<()> {
         anyhow::bail!("orbit-login runs as root (the service, orbit-login.service)");
     }
     let config = read_config()?;
-    orbit_login::user(&config.user).ok_or_else(|| anyhow::anyhow!("{CONFIG}: user {:?} cannot log in", config.user))?;
+    if !config.greeter {
+        orbit_login::user(&config.user)
+            .ok_or_else(|| anyhow::anyhow!("{CONFIG}: user {:?} cannot log in", config.user))?;
+    }
     let home = match &config.home {
         Some(name) => {
             Some(Home::find(name).ok_or_else(|| anyhow::anyhow!("{CONFIG}: home {name:?} is not in /etc/crypttab"))?)
         }
         None => None,
     };
-    if home.is_some() && orbit_login::account(GREETER).is_none() {
-        anyhow::bail!("the encrypted /home needs the account {GREETER} (orbit-login's postinst makes it)");
+    if (home.is_some() || config.greeter) && orbit_login::account(GREETER).is_none() {
+        anyhow::bail!("the greeter needs the account {GREETER} (orbit-login's postinst makes it)");
     }
     let service = Arc::new(Service {
         exe: std::env::current_exe()?,
@@ -207,10 +219,15 @@ impl Service {
         self.home.as_ref().is_some_and(|h| !h.is_open())
     }
 
+    /// Whether a login is asked for, with no one's session waiting.
+    fn greets(&self) -> bool {
+        self.config.greeter || self.home_shut()
+    }
+
     /// The session of the screen at boot, on the default console: the
-    /// default user's, or the greeter's while `/home` is shut.
+    /// default user's, or the greeter's.
     fn open_default(self: &Arc<Self>) -> Result<(), String> {
-        let name = if self.home_shut() { GREETER } else { &self.config.user };
+        let name = if self.greets() { GREETER } else { &self.config.user };
         let user = orbit_login::account(name).ok_or_else(|| format!("{name}: no such user"))?;
         self.open(&user, Some(self.config.vt))
     }
@@ -360,12 +377,13 @@ impl Service {
     fn ended(self: &Arc<Self>, name: &str, ran: Duration, status: &str) {
         self.sessions.lock().unwrap_or_else(|e| e.into_inner()).remove(name);
         log::info!("{name}: the session ended after {} s ({status})", ran.as_secs());
-        if name == GREETER && !self.home_shut() {
+        let alone = self.sessions.lock().unwrap_or_else(|e| e.into_inner()).is_empty();
+        if name == GREETER && (!self.greets() || !alone) {
             // Ended by a login: the user's session is on screen.
             self.show_something();
             return;
         }
-        if name == self.config.user || name == GREETER {
+        if name == GREETER || (name == self.config.user && !self.config.greeter) {
             if ran < RESTART_AFTER {
                 log::error!("{name}'s session died at start: not opened again");
                 if self.sessions.lock().unwrap_or_else(|e| e.into_inner()).is_empty() {
@@ -459,6 +477,13 @@ impl Service {
         };
         let target = match target {
             Ok(target) => target,
+            // Not told apart from a wrong password: who exists is no
+            // business of whoever is at the screen.
+            Err(err) if matches!(request, Request::Login { .. }) => {
+                log::warn!("{err}");
+                std::thread::sleep(Duration::from_secs(2));
+                return Reply::Refused("Authentication failure".into());
+            }
             Err(err) => return Reply::Error(err),
         };
         match request {
@@ -524,9 +549,9 @@ impl Service {
     }
 
     /// From the greeter: `user`'s password opens `/home` (unless it is
-    /// open), their session opens, the password is checked (unlocking
-    /// their keyring) and becomes their keyslot, and the session is shown
-    /// unlocked. The greeter's ends.
+    /// open) and is checked, their session opens, its keyring unlocked, the
+    /// password becomes their keyslot, and the session is shown unlocked.
+    /// The greeter's ends.
     fn login(self: &Arc<Self>, user: &User, password: String) -> Reply {
         log::info!("the greeter logs {} in", user.name);
         if let Some(wait) = self.wait_left(&user.name) {
@@ -544,11 +569,18 @@ impl Service {
         {
             return refused(self, why);
         }
+        // Before their session: opening it makes a first-comer's home, and
+        // is for those let in.
+        if let Err(why) = self.check(user, password.clone()) {
+            return refused(self, why);
+        }
+        let open = self.session_id(&user.name).is_some();
         if let Err(err) = self.open(user, None) {
             return Reply::Error(err);
         }
-        if let Err(why) = self.check(user, password.clone()) {
-            return refused(self, why);
+        // Again, now that the session has a keyring for it to unlock.
+        if !open && let Err(why) = self.check(user, password.clone()) {
+            log::warn!("{}: the keyring stays locked: {why}", user.name);
         }
         self.failures
             .lock()

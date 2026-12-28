@@ -880,6 +880,7 @@ term-from-history = { $command }  ·  { $time }  ·  { $cwd }
 
 ## Login e tela de bloqueio
 
+greet-user = Usuário
 greet-password = Senha
 greet-checking = Verificando…
 greet-wrong = Senha incorreta

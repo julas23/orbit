@@ -169,6 +169,25 @@ chmod 755 "$dir" "$dir/usr/sbin/orbit-firewall" "$dir/DEBIAN/postinst" "$dir/DEB
 dpkg-deb --root-owner-group -Zxz --build "$dir" "$OUT/orbit-firewall_${VERSION}_all.deb" >/dev/null
 rm -rf "$dir"
 fi
+# orbit-domain: a script and what it needs (distro/domain/).
+if want orbit-domain; then
+dir=$(mktemp -d)
+mkdir -p "$dir/DEBIAN" "$dir/usr/sbin" "$dir/usr/share/doc/orbit-domain"
+{
+    echo "Package: orbit-domain"
+    echo "Version: $VERSION"
+    echo "Architecture: all"
+    echo "Maintainer: Juliano <julianoas@gmail.com>"
+    echo "Priority: optional"
+    echo "Homepage: https://github.com/julas23/orbit"
+    cat "$ROOT/distro/domain/control"
+} > "$dir/DEBIAN/control"
+cp "$ROOT/distro/domain/orbit-domain" "$dir/usr/sbin/"
+cp "$ROOT/LICENSE" "$dir/usr/share/doc/orbit-domain/copyright"
+chmod -R u=rwX,go=rX "$dir"
+dpkg-deb --root-owner-group -Zxz --build "$dir" "$OUT/orbit-domain_${VERSION}_all.deb" >/dev/null
+rm -rf "$dir"
+fi
 # orbit-release: Orbit Linux's name, version and logo (distro/release/),
 # for the image only. Its version is the system's: the workspace's
 # major.minor; BUILD_ID is this build's.

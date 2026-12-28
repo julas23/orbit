@@ -888,6 +888,7 @@ term-from-history = { $command }  ·  { $time }  ·  { $cwd }
 
 ## Login and lock screen
 
+greet-user = User
 greet-password = Password
 greet-checking = Checking…
 greet-wrong = Wrong password

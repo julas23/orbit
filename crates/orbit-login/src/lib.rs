@@ -6,6 +6,10 @@
 //! check another user's password; it answers only programs of the
 //! sessions it opened.
 
+mod names;
+
+pub use names::members;
+
 use std::{
     io::{BufRead, BufReader, Write},
     os::unix::net::UnixStream,
@@ -18,7 +22,8 @@ use serde::{Deserialize, Serialize};
 pub const SOCKET: &str = "/run/orbit/login.sock";
 
 /// The system account of the greeter: the session on screen while an
-/// encrypted `/home` is shut (no one's session can start before it opens).
+/// encrypted `/home` is shut (no one's session can start before it opens),
+/// or while no one is logged in where the seat asks for a name.
 pub const GREETER: &str = "orbit-greeter";
 
 const CONFIG: &str = "/etc/orbit/login.yaml";
@@ -39,9 +44,9 @@ pub enum Request {
     /// theirs running orbit-local-station (the remote one, pending §9) and
     /// show it; their local session stays locked behind.
     Station { password: String },
-    /// From the greeter, while the encrypted `/home` is shut: open it
-    /// with `user`'s password, check that password and show their session
-    /// unlocked. The greeter's session then ends.
+    /// From the greeter: check `user`'s password (opening the encrypted
+    /// `/home` with it, if that is shut) and show their session unlocked.
+    /// The greeter's session then ends.
     Login { user: String, password: String },
 }
 
@@ -99,28 +104,43 @@ pub fn users() -> Vec<User> {
     users
 }
 
+/// Someone who can log in, of this machine or of its domain, by the name
+/// the system gives them (a domain's may be typed in other letters).
 pub fn user(name: &str) -> Option<User> {
-    users().into_iter().find(|u| u.name == name)
+    names::by_name(name).filter(is_person)
 }
 
 pub fn user_by_uid(uid: u32) -> Option<User> {
-    users().into_iter().find(|u| u.uid == uid)
+    names::by_uid(uid).filter(is_person)
 }
 
-/// Any account of `/etc/passwd`, a system one too (the greeter's).
+/// Any account, a system one too (the greeter's).
 pub fn account(name: &str) -> Option<User> {
-    let text = std::fs::read_to_string("/etc/passwd").unwrap_or_default();
-    text.lines()
-        .find(|l| l.split(':').next() == Some(name))
-        .and_then(parse_any)
+    names::by_name(name)
+}
+
+pub fn account_by_uid(uid: u32) -> Option<User> {
+    names::by_uid(uid)
+}
+
+/// Whether the seat waits for anyone's name (`greeter: true` of
+/// `/etc/orbit/login.yaml`), rather than for one person of the machine.
+pub fn asks_name() -> bool {
+    setting("greeter").is_some_and(|v| v == "true")
 }
 
 /// The user whose session opens at boot (`user:` of `/etc/orbit/login.yaml`).
 pub fn default_user() -> Option<String> {
+    setting("user")
+}
+
+/// A plain setting of `/etc/orbit/login.yaml`.
+fn setting(name: &str) -> Option<String> {
     let text = std::fs::read_to_string(CONFIG).ok()?;
     text.lines().find_map(|l| {
         let value = l
-            .strip_prefix("user:")?
+            .strip_prefix(name)?
+            .strip_prefix(':')?
             .split('#')
             .next()?
             .trim()
@@ -129,17 +149,19 @@ pub fn default_user() -> Option<String> {
     })
 }
 
-fn parse(line: &str) -> Option<User> {
-    let user = parse_any(line)?;
+/// Not a system account: a uid of this machine's people (1000 to 59999) or
+/// a domain's (above the 16 bits, where SSSD puts them), and a shell to
+/// log in with.
+fn is_person(user: &User) -> bool {
     let shell = &user.shell;
-    if !(1000..60000).contains(&user.uid)
-        || shell.ends_with("/nologin")
-        || shell.ends_with("/false")
-        || shell.is_empty()
-    {
-        return None;
-    }
-    Some(user)
+    ((1000..60000).contains(&user.uid) || user.uid > 65535)
+        && !shell.ends_with("/nologin")
+        && !shell.ends_with("/false")
+        && !shell.is_empty()
+}
+
+fn parse(line: &str) -> Option<User> {
+    parse_any(line).filter(is_person)
 }
 
 fn parse_any(line: &str) -> Option<User> {

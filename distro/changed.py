@@ -45,6 +45,7 @@ SPECIAL = {
     ],
     "orbit-release": ["distro/release", "data/brand/orbit-mark.svg", "LICENSE"],
     "orbit-firewall": ["distro/firewall", "LICENSE"],
+    "orbit-domain": ["distro/domain", "LICENSE"],
 }
 I18N = "data/i18n"
 DATA_REF = re.compile(r'"((?:\.\./)+)((?:data|scripts|distro|examples)/[^"*{}]+)')

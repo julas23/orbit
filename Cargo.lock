@@ -4940,6 +4940,7 @@ dependencies = [
  "log",
  "orbit-app",
  "orbit-common",
+ "orbit-login",
 ]
 
 [[package]]
