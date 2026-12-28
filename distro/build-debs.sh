@@ -193,10 +193,10 @@ dpkg-deb --root-owner-group -Zxz --build "$dir" "$OUT/orbit-domain_${VERSION}_al
 rm -rf "$dir"
 fi
 # orbit-release: Orbit Linux's name, version and logo (distro/release/),
-# for the image only. Its version is the system's: the workspace's
-# major.minor; BUILD_ID is this build's.
+# for the image only. Its version is the system's: the workspace's, without
+# a last .0 (1.2.1, but 1.3 for 1.3.0); BUILD_ID is this build's.
 REL="$ROOT/distro/release"
-OS_VERSION=$(echo "$BASE" | cut -d. -f1,2)
+OS_VERSION=${BASE%.0}
 BUILD_ID="$(git log -1 --format=%cd --date=format:%Y%m%d).$(git rev-parse --short HEAD)"
 if want orbit-release; then
 dir=$(mktemp -d)

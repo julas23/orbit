@@ -56,6 +56,9 @@ follow their own policies.
 > with what an agent may do and Claude Code and Codex connected with a
 > click; Orbit-Read no longer closing on a Markdown file with a wide table;
 > Orbit-Settings opening at once on a machine without Bluetooth.
+> **1.2.1** turns off Firefox's telemetry and studies, and stops asking the
+> domain for sudo rules it does not use. From the next version on, the
+> system's name shows the whole version (this one says "Orbit Linux 1.2").
 >
 > **Also recent:** **Orbit-MCP**, the desktop for an AI agent
 > (Claude Code, or any that speaks MCP) as the Chrome extension gives it a

@@ -27,7 +27,8 @@ OUTDIR="$(mkdir -p "${1:-out}" && cd "${1:-out}" && pwd)"
 WORK="${ORBIT_ISO_WORK:-/srv/orbit-iso}"
 VERSION="$(git -C "$HERE" describe --always --dirty 2>/dev/null || echo unknown)"
 # The release, as orbit-release says it: the workspace's major.minor (1.0).
-RELEASE="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\([0-9]*\.[0-9]*\).*"/\1/p' "$HERE/../../Cargo.toml")"
+RELEASE="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' "$HERE/../../Cargo.toml")"
+RELEASE="${RELEASE%.0}"
 
 mkdir -p "$WORK"
 rsync -a --delete --exclude /cache --exclude /chroot --exclude /binary \

@@ -4,12 +4,13 @@ What is still open across Orbit, in the order we plan to work on it; the
 next steps are §0. Details live in `docs/PLANO-CORE.md` (§7.3, §8, §10),
 `docs/PLANO-PAINEL.md` and `docs/PLANO-DISTRO.md`.
 
-**Orbit 1.0, 2026-12-20:** the workspace at 1.0.0 (4ce284c), every
-package published as 1.0.0+git… (orbit-core from fafb1eb), and the ISO
-`Orbit-Linux_1.0-amd64.iso` (orbit-linux-1.0-20261220-fafb1eb, sha256
-c85c4b54…) on https://rationalazimuth.com/orbit/. Its Live was booted on
-PVE VM 121; the installer and orbit-greet/orbit-login are unchanged since
-0.6a's tested install, and the 1.0 ISO itself was not installed.
+**Orbit 1.2.1, 2026-12-28:** every package published as 1.2.1+git…
+(d471242a), and the ISO `Orbit-Linux_1.2.1-amd64.iso`
+(orbit-linux-1.2-20261228-d471242a, sha256 060ba5e6…) on
+https://rationalazimuth.com/orbit/, in place of 1.0. That ISO was installed
+from scratch on a VM: login, a domain's accounts (one allowed, one refused),
+Firefox's policies, Orbit-Read. For the next version: the system's name with
+the whole version (`distro/build-debs.sh`, done, not yet in a package).
 
 ## 0. Next steps: the action plan (2026-11-15)
 

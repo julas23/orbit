@@ -126,6 +126,13 @@
 
   // What Orbit does today: the same list as the README's "Features".
   var VERSION = "1.2.1";
+  var NEWS = [
+    "Login with Active Directory accounts, set up in Settings",
+    "The AI agents page: what an agent may do, and Claude Code and Codex connected with a click",
+    "Firefox with its telemetry and studies off",
+    "Orbit-Read no longer closes on a Markdown file with a wide table",
+    "Settings opens at once on a machine without Bluetooth"
+  ];
   var FEATURES = [
     ["Desktop and windows", [
       "Wayland compositor of its own (orbit-core), started at boot straight on the graphics card; X programs through XWayland",
@@ -192,7 +199,7 @@
     var points = [
       ["No data held hostage", "Your files on your disk, your settings in plain text, your passwords in your own keyring. No account, no cloud, no lock-in."],
       ["No tracking", "No advertising identifier, no profile of you. The browser blocks ads and trackers."],
-      ["No telemetry", "Orbit sends no usage statistics and no crash reports. It is free software: read the code and check."]
+      ["No telemetry", "Orbit sends no usage statistics and no crash reports, and Firefox comes with its telemetry and studies off. It is free software: read the code and check."]
     ];
     return '<div class="o-card o-promise"><h2>Your computer, yours again.</h2><div class="o-points">' +
       points.map(function (p) { return "<div><h3>" + esc(p[0]) + "</h3><p>" + esc(p[1]) + "</p></div>"; }).join("") +
@@ -203,6 +210,8 @@
     return '<div class="o-card o-feat"><h2>What Orbit ' + VERSION + " does</h2>" +
       "<p>Already on Orbit? <code>sudo apt update &amp;&amp; sudo apt full-upgrade</code> brings " + VERSION + ". " +
       'Each component in detail: <a href="https://github.com/julas23/orbit#readme">README</a>.</p>' +
+      "<details open><summary>New in 1.2 and 1.2.1</summary><ul>" +
+        NEWS.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></details>" +
       FEATURES.map(function (f) {
         return "<details><summary>" + esc(f[0]) + "</summary><ul>" +
           f[1].map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></details>";
