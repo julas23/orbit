@@ -43,10 +43,15 @@ const INSTRUCTIONS: &str = "\
 This server is the user's Orbit desktop (Linux, Wayland): you can see its screens and use it as a person \
 does, with the pointer and the keyboard, and through its windows and applications.
 
-- Start with `desktop` (monitors, workspaces, windows) and `screenshot`. Points you give to `click`, \
-`move`, `drag` and `scroll` are pixels of the last screenshot; take a new one after the screen changes.
-- Prefer `read_window` and `act` where the application answers: its elements with their names, states and \
-references are cheaper and surer than pixels. Use `zoom` to read small text.
+- Start with `desktop` (monitors, workspaces, windows), then `read_window` on the window you need: its \
+elements with their names, states and references. Act on them with `act`, and `read_window` again to check \
+what changed. This is the way to work: it is cheaper and surer than pixels.
+- `screenshot` is the fallback. Take one only when `read_window` fails or does not show what you need (an \
+application that is not on the accessibility bus, a canvas, a picture), or when the look itself is the \
+question (layout, colours). One application without a tree does not mean the next has none: try \
+`read_window` first in each.
+- Points you give to `click`, `move`, `drag` and `scroll` are pixels of the last screenshot; take a new one \
+after the screen changes, if you still work by pixels. Use `zoom` to read small text.
 - `type` writes into the focused field; `key` presses combinations (`ctrl+l`, `Return`, `super+1`).
 - Windows: `command` takes orbit-core's commands (sway's syntax): `[con_id=12] focus`, `[con_id=12] kill`, \
 `workspace number 2`, `[con_id=12] move container to workspace number 3`, `fullscreen toggle`.
@@ -174,7 +179,7 @@ fn tools() -> Value {
         },
         {
             "name": "screenshot",
-            "description": "A picture of a monitor (the focused one by default) or of one window. Its pixels become the coordinates of click, move, drag, scroll and zoom.",
+            "description": "The fallback when read_window fails or does not show what you need, or when the look itself matters: a picture of a monitor (the focused one by default) or of one window. Its pixels become the coordinates of click, move, drag, scroll and zoom.",
             "inputSchema": { "type": "object", "properties": {
                 "output": { "type": "string", "description": "A monitor's name, from `desktop`." },
                 "window": { "type": "integer", "description": "A window's id, from `desktop`: only that window." },
@@ -192,7 +197,7 @@ fn tools() -> Value {
         },
         {
             "name": "click",
-            "description": "Clicks at a point of the last screenshot.",
+            "description": "Clicks at a point of the last screenshot. For an element that read_window lists, use act instead.",
             "inputSchema": { "type": "object", "properties": {
                 "x": point, "y": point,
                 "button": { "type": "string", "enum": ["left", "right", "middle"], "default": "left" },
@@ -236,7 +241,7 @@ fn tools() -> Value {
         },
         {
             "name": "read_window",
-            "description": "What a window holds, from its accessibility tree: each element's reference ([e12]), role, name, text or value, state, and its middle on the last screenshot (@x,y, as the application reports it: GTK leaves its margins out, so it can be some pixels off; act on references, or click by the screenshot). Reads the focused window by default.",
+            "description": "The first way to see a window, before any screenshot: what it holds, from its accessibility tree: each element's reference ([e12]), role, name, text or value, state, and its middle on the last screenshot (@x,y, as the application reports it: GTK leaves its margins out, so it can be some pixels off; act on references, or click by the screenshot). Reads the focused window by default.",
             "inputSchema": { "type": "object", "properties": {
                 "window": { "type": "integer", "description": "A window's id, from `desktop`." },
                 "interactive": { "type": "boolean", "default": false, "description": "Only what can be clicked, typed into or focused." },
