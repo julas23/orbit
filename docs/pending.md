@@ -826,6 +826,7 @@ Pending:
 - [ ] Packaging: the `vulkan` feature, Piper and its voices, the models (about 800 MB).
 - [x] The local voice (2026-10-27, `voice.rs`): Gemma 3 4B in llama.cpp's `llama-server`, started by the daemon (a free port, ended with it) when `voice:` is in `aigent.yaml`. Each request is sorted first (its own question, one word forced by a grammar, examples as turns): a task goes to the agent, announced at once ("Certo, vou pedir ao Claude."); conversation is answered by the voice, said sentence by sentence as it is written, in Whisper's language, with the date and time in the turn. The agent's answer is said as the agent wrote it (the user chose this over the voice summing it up, which changed numbers: "861 MB livres em 100 GB" for "92 GB, 100% em uso", and took 2–6 s more on the hp) and kept in the voice's conversation ("repete" works). Measured on 52 of the user's requests: Julas (3050) 44/52, the hp (Vega 8) 43/52, every error a conversation sent to the agent; the route in 0.12 s / 0.5 s, the first sentence 0.3–0.5 s / ~1.2 s. Two slots and `--swa-full` (Gemma 3's sliding window keeps no reusable prefix otherwise). `orbit-aigent voice [--en] <request>` tries it alone. Verified end to end on the hp with requests played as the microphone (`ORBIT_AIGENT_INPUT`, Piper's voice): conversation, a task with Claude, and "repete".
   - [ ] llama.cpp packaged (not in Debian 13): today the hp points `voice.server` at the one inside Ollama (`/usr/local/lib/ollama/llama-server`, `GGML_BACKEND_PATH` to its Vulkan library); the Julas (CUDA) has none, so it runs without the voice. And the model (~2.5 GB, `models/gemma-3-4b-it-Q4_K_M.gguf`).
+  - [ ] Gemma 4 in its place, also choosing the model for each task: the plan is §13b.
   - [ ] Gemma's weak spots: concepts and opinions often sent to the agent (slower, not wrong); its general knowledge is shaky (a made-up "curiosity"); a long first sentence delays the voice (cut at commas?).
 - [ ] Speaking the agent's answer while it is still being written (stream-json), for a shorter wait.
 - [x] The diagnostics taken out: the room level every 30 s and `ORBIT_AIGENT_DUMP` (2026-10-24).
@@ -928,6 +929,98 @@ notifications) as tools of their own; the tiers' local model on top.
   wake word vs a key held; whether Tier 0 is a grammar or examples for the
   local model; one daemon or `orbit-mcp` apart (apart lets other agents use
   it without the voice).
+
+### 13b. Gemma 4 as the router: which model gets each request (plan, 2027-01-01)
+
+From `docs/strategies-claude-verbosity.md` (the user's) and the user's
+request: Gemma 4 takes Gemma 3's place, and besides telling conversation
+from task it chooses the model that does the task. Today every task goes to
+`claude -p` with whatever model `agents.claude.args` or Claude Code's
+default gives, so "how much disk is free" costs the same as a refactoring.
+This is the sorting part of 13a's tiers; nothing here is built yet.
+
+**The routes (proposed; the names in `aigent.yaml`, not in the code):**
+
+| Route | For | Goes to |
+|---|---|---|
+| `talk` | greetings, concepts, sums, the time, "repeat" | Gemma 4 itself |
+| `desktop` | one step on the desktop | `orbit-mcp`, by Gemma 4's tool calls (13a, Phase 1); until then, `quick` |
+| `quick` | look something up, a state, a short reading | Claude Haiku |
+| `work` | everyday tasks, several steps; **any doubt** | Claude Sonnet |
+| `deep` | code, debugging, architecture, system administration | Claude Opus |
+
+**Rules:**
+
+- A doubt goes up, never down: the error allowed is a dearer model, as
+  today's only errors are conversations sent to the agent. Gemma 3's
+  probabilities were no use as a confidence, so the doubt is in the prompt
+  and the examples, not in a threshold.
+- The user's word wins: "usa o Opus" in the request, or a route fixed from
+  the sphere's menu.
+- The route changes the model only. Permissions, the spoken yes and the
+  read-only list stay the same for every model.
+- A conversation with the agent keeps its model or goes up, not down:
+  prompt caches belong to a model, so each change reads the resumed session
+  anew. It may come down when a new session starts.
+- No router (no server, a timeout, a bad answer): `work`.
+
+**What is taken from the strategies document:**
+
+- [ ] Schema first: **yes, for the router**. llama-server holds the output
+  to a grammar or a JSON schema: one field, `route`, from the list above.
+  The request itself goes on word for word, never rewritten by Gemma.
+  **Not for the agent's spoken answer** for now: it is prose to be read
+  aloud, and JSON gets in the way of saying it while it is written. The
+  document's `status`/`action`/`parameters` fit `desktop`'s tool calls.
+- [ ] Token budget: **yes**, by route. A stricter `SPOKEN` (no preamble, no
+  repeating the request, the result first) and `--model` and `--effort` for
+  each route. A hard cap on output only as a guard: it cuts the answer
+  short, it does not make the model brief.
+- [ ] Compression by the local model: **no, for the spoken answer**. Tried
+  on 2026-10-27, it changed numbers in 5 of 8 runs and added 2–6 s on the
+  hp; the user chose the agent's own words. Open only for long logs on
+  their way *in*, and only if measured to keep every number and path.
+
+**Steps:**
+
+- [ ] 1. The server back. The think has no `llama-server` (seen 2027-01-01:
+  `aigent.yaml`, in the shared home, points at Ollama's, which is not
+  installed there), so its daemon runs without the voice and sends every
+  request to Claude. Needs the llama.cpp package above, with Vulkan, in a
+  version that runs Gemma 4.
+- [ ] 2. Gemma 4 chosen by measure: E2B and E4B (Q4), against Gemma 3 4B, on
+  each machine. Check: thinking off for the router; the prefix cache still
+  reused, with and without `--swa-full`; memory; Vulkan (llama.cpp issues
+  report full prompt re-reads and endless unused tokens with Gemma 4: see
+  whether the packaged version still has them). The think's Radeon has 4 GB,
+  and Unsloth gives about 5 GB for the 4-bit models: E4B may not fit whole
+  there, so E2B, or part of it on the CPU.
+- [ ] 3. The test set, in the repository this time (the 52 requests' scripts
+  were in a scratch folder and are gone): at least 100 requests, pt and en,
+  each with its route, none of them among the prompt's examples. Personal
+  details taken out: the repository is public.
+- [ ] 4. The sorting, two ways compared: one question with five answers, or
+  today's task/conversation question and then the model for tasks only.
+- [ ] 5. In the code: `Route` in `voice.rs` with the new routes; `routes:` in
+  `aigent.yaml` (route → agent, model, effort); `agent.rs` passes them; the
+  log says route, model, time and the tokens from Claude's `result`.
+- [ ] 6. Going up: "não resolveu" or an error runs the request again one
+  route above, said aloud first. Never by itself after something was
+  changed.
+- [ ] 7. The stricter `SPOKEN`, before and after: output tokens and time to
+  the first word, on the same requests.
+
+**Done when:** no task taken for conversation; no `deep` request sent to
+`quick`; at least 85% on the exact route; the route in 0.6 s or less on the
+hp (0.55 s today); and tokens and waiting lower than with everything on one
+model, by the log. If Gemma 4 does not beat Gemma 3, Gemma 3 stays and
+gets the new routes.
+
+**Decided (the user, 2027-01-01):** `work` is Sonnet.
+
+**To decide (the user):** whether the announcement names the model ("vou
+pedir ao Opus"); whether `quick` may go to another agent (Codex, Gemini
+CLI, Kimi) once those are driven.
 
 ## 14. Gaps against the common equivalents (survey 2026-11-03)
 
