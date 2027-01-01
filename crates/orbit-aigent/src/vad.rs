@@ -13,6 +13,8 @@ const MIN_LEVEL: f32 = -50.0;
 const START_BLOCKS: u32 = 6;
 /// Blocks of quiet that end it: 810 ms.
 const END_BLOCKS: u32 = 27;
+/// The same as a time: how long ago speech stopped when `Ended` comes.
+pub const PAUSE: std::time::Duration = std::time::Duration::from_millis(END_BLOCKS as u64 * 30);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Event {

@@ -829,6 +829,7 @@ Pending:
   - [ ] Gemma 4 in its place, also choosing the model for each task: the plan is §13b.
   - [ ] Gemma's weak spots: concepts and opinions often sent to the agent (slower, not wrong); its general knowledge is shaky (a made-up "curiosity"); a long first sentence delays the voice (cut at commas?).
 - [ ] Speaking the agent's answer while it is still being written (stream-json), for a shorter wait.
+- [x] The wait, counted (2027-01-01, `clock.rs`): from the end of the request to the first sound of the answer, in the middle of the sphere (Mini: whole seconds beside it); then the time it took stays by the agent's name and in the tooltip. The announcement does not stop it, and the wait for the user's yes is not counted. The log says where it went: "answered in 13.2 s (heard 9.8, agent 2.6, spoken 0.8)", the numbers §13b needs. Run on the think with a recorded request and a silent `pw-play`; not seen in the real panel yet, and the pause for a yes only tested alone.
 - [x] The diagnostics taken out: the room level every 30 s and `ORBIT_AIGENT_DUMP` (2026-10-24).
 
 ### 13a. Voice-native Orbit (plan, 2026-11-23, to discuss)

@@ -925,6 +925,7 @@ aigent-no = Não
 aigent-turn-off = Desativar IA
 aigent-turn-on = Ativar IA
 aigent-is-off = desativada
+aigent-waited = Respondeu em { $time }
 
 # Moving the panel or the dock (orbit-app mover.rs).
 mover-hint = Clique na borda onde ele fica, ou arraste até ela · Esc ou clique direito: cancela

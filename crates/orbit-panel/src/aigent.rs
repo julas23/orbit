@@ -15,6 +15,10 @@
 //! on a thread of their own; the GTK thread draws on its frame clock only
 //! while something still moves. Without the daemon the sphere is dim.
 //!
+//! While an answer is awaited the seconds since the request are counted, in
+//! the middle of the sphere (Full) or beside it (Mini); then how long it
+//! took stays by the agent's name and in the tooltip, until the next one.
+//!
 //! Left click: listen (or stop); while it asks for a confirmation, yes.
 //! Right click: the agents to choose from, and cancel; while it asks, yes
 //! and no; last, turn it off (or on).
@@ -25,12 +29,12 @@ use std::{
     os::unix::net::UnixStream,
     rc::Rc,
     sync::{Arc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use gtk::{cairo, gio, glib, prelude::*};
 use orbit_aigent::{BANDS, Command, Frame, State};
-use orbit_app::i18n::tr;
+use orbit_app::i18n::{tr, tr_args};
 use serde::Deserialize;
 
 use crate::board::Form;
@@ -89,6 +93,8 @@ enum Message {
 /// What is drawn, moving towards the last frame.
 struct Look {
     frame: Frame,
+    /// When the frame came, for the wait counted on from it.
+    came: Instant,
     online: bool,
     edge: Rgb,
     core: Rgb,
@@ -101,6 +107,12 @@ struct Look {
 }
 
 impl Look {
+    /// The seconds waited so far, while the answer has not come.
+    fn counting(&self) -> Option<f64> {
+        let waited = self.frame.waited.filter(|_| self.frame.counting)?;
+        Some(f64::from(waited) + self.came.elapsed().as_secs_f64())
+    }
+
     fn target(&self) -> Rgb {
         match self.frame.state {
             State::Listening | State::Confirm => RED,
@@ -132,7 +144,7 @@ impl Look {
         }
         self.phase += dt;
         let settled = self.edge.near(target) && self.core.near(target) && (self.alpha - alpha).abs() < 0.01;
-        !(settled && resting && self.frame.state != State::Thinking)
+        !(settled && resting && self.frame.state != State::Thinking && !self.frame.counting)
     }
 }
 
@@ -144,6 +156,7 @@ pub fn new(_config: &AigentConfig, form: Form) -> gtk::Widget {
         .build();
     let look = Rc::new(RefCell::new(Look {
         frame: Frame::default(),
+        came: Instant::now(),
         online: false,
         edge: WHITE,
         core: WHITE,
@@ -231,16 +244,25 @@ pub fn new(_config: &AigentConfig, form: Form) -> gtk::Widget {
                 match message {
                     Message::Frame(frame) => {
                         look.online = true;
-                        agent.set_label(&frame.agent);
-                        let tip = if frame.off {
+                        let took = frame.waited.filter(|_| !frame.counting).map(|s| seconds(f64::from(s)));
+                        agent.set_label(&match &took {
+                            Some(took) => format!("{} · {took}", frame.agent),
+                            None => frame.agent.clone(),
+                        });
+                        let mut tip = if frame.off {
                             format!("{} · {}", tr("panel-module-aigent"), tr("aigent-is-off"))
                         } else if frame.text.is_empty() {
                             format!("{} · {}", tr("panel-module-aigent"), frame.agent)
                         } else {
                             format!("{} · {}\n{}", tr("panel-module-aigent"), frame.agent, frame.text)
                         };
+                        if let Some(took) = took {
+                            let waited = tr_args("aigent-waited", &[("time", took.into())]);
+                            tip = format!("{tip}\n{waited}");
+                        }
                         root.set_tooltip_text(Some(&tip));
                         look.frame = frame;
+                        look.came = Instant::now();
                     }
                     Message::Gone => {
                         look.online = false;
@@ -514,7 +536,47 @@ fn draw(cr: &cairo::Context, look: &Look, form: Form, w: f64, h: f64) -> Result<
             cr.stroke()?;
         }
     }
+
+    // The wait, counted: dark on the lit body, or beside it where the
+    // sphere is too small (the spectrum is still then).
+    if let Some(waited) = look.counting() {
+        // Beside the small one there is room for whole seconds only.
+        let text = if full || waited >= 59.95 {
+            seconds(waited)
+        } else {
+            format!("{}s", waited as u64)
+        };
+        cr.select_font_face("sans-serif", cairo::FontSlant::Normal, cairo::FontWeight::Bold);
+        cr.set_font_size(if full { r * 0.56 } else { (h * 0.34).max(8.0) });
+        let mut size = cr.text_extents(&text)?;
+        let room = w / 2.0 - r - PAD - 4.0;
+        if !full && size.x_advance() > room {
+            cr.set_font_size((h * 0.34).max(8.0) * room / size.x_advance());
+            size = cr.text_extents(&text)?;
+        }
+        // The digits' own height, so the text does not hop as they change.
+        let tall = cr.text_extents("0")?;
+        let y = cy - tall.y_bearing() - tall.height() / 2.0;
+        if full {
+            cr.set_source_rgba(0.05, 0.06, 0.08, alpha * 0.9);
+            cr.move_to(cx - size.x_advance() / 2.0, y);
+        } else {
+            look.edge.set(cr, alpha * 0.9);
+            cr.move_to(w - PAD - size.x_advance(), y);
+        }
+        cr.show_text(&text)?;
+    }
     Ok(())
+}
+
+/// A wait as it is shown: "7.4s", and from a minute on "1:05".
+fn seconds(waited: f64) -> String {
+    if waited < 59.95 {
+        format!("{waited:.1}s")
+    } else {
+        let whole = waited.round() as u64;
+        format!("{}:{:02}", whole / 60, whole % 60)
+    }
 }
 
 #[cfg(test)]
@@ -528,8 +590,11 @@ mod tests {
                 bands: (0..BANDS)
                     .map(|k| bands * (0.4 + 0.6 * ((k as f32) * 0.7).sin().abs()))
                     .collect(),
+                waited: (state == State::Thinking).then_some(12.4),
+                counting: state == State::Thinking,
                 ..Frame::default()
             },
+            came: Instant::now(),
             online: true,
             edge: WHITE,
             core: WHITE,
@@ -563,6 +628,13 @@ mod tests {
             l.step(1.0 / 60.0);
         }
         assert!(l.step(1.0 / 60.0));
+    }
+
+    #[test]
+    fn a_wait_is_short_to_read() {
+        assert_eq!(seconds(7.42), "7.4s");
+        assert_eq!(seconds(59.97), "1:00");
+        assert_eq!(seconds(125.0), "2:05");
     }
 
     #[test]

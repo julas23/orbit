@@ -933,6 +933,7 @@ aigent-no = No
 aigent-turn-off = Turn AI off
 aigent-turn-on = Turn AI on
 aigent-is-off = off
+aigent-waited = Answered in { $time }
 
 # Moving the panel or the dock (orbit-app mover.rs).
 mover-hint = Click the edge it goes to, or drag it there · Esc or right click: cancel

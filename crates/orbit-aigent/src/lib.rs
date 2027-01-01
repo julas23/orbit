@@ -56,6 +56,12 @@ pub struct Frame {
     pub off: bool,
     /// How answers are given: auto, programming or conversation.
     pub profile: String,
+    /// Seconds waited for the answer, from the end of the request, as this
+    /// frame went out; kept once it came, until the next request. None
+    /// while the user is asked for a yes.
+    pub waited: Option<f32>,
+    /// Still counting: a client adds the time since the frame by itself.
+    pub counting: bool,
 }
 
 /// A client to the daemon.

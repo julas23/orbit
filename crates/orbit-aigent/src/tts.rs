@@ -18,9 +18,11 @@ use std::{
 
 use crate::stt::data_dir;
 
-/// What is playing: the sentence's samples, their rate, and when it began.
+/// What is playing: its order's `id`, the sentence's samples, their rate,
+/// and when it began.
 #[derive(Clone)]
 pub struct Playing {
+    pub id: u64,
     pub samples: Arc<Vec<f32>>,
     pub rate: u32,
     pub since: Instant,
@@ -150,7 +152,7 @@ pub fn speak(
                     break;
                 }
             };
-            play(&wav, now, stop);
+            play(id, &wav, now, stop);
             let _ = std::fs::remove_file(&wav);
         }
         if !more {
@@ -161,7 +163,7 @@ pub fn speak(
 
 /// Plays `wav` with `pw-play`, showing it in `now`, until it ends or
 /// `stop` is raised.
-fn play(wav: &Path, now: &Now, stop: &std::sync::atomic::AtomicBool) {
+fn play(id: u64, wav: &Path, now: &Now, stop: &std::sync::atomic::AtomicBool) {
     use std::sync::atomic::Ordering;
     let (samples, rate) = match read_wav(wav) {
         Ok(read) => read,
@@ -178,6 +180,7 @@ fn play(wav: &Path, now: &Now, stop: &std::sync::atomic::AtomicBool) {
         }
     };
     now.lock().unwrap().replace(Playing {
+        id,
         samples: Arc::new(samples),
         rate,
         since: Instant::now(),

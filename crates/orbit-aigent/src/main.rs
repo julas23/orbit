@@ -23,6 +23,7 @@
 
 mod agent;
 mod approve;
+mod clock;
 mod config;
 mod context;
 mod mic;
@@ -495,6 +496,10 @@ struct Engine {
     state: State,
     /// When the state was entered.
     since: Instant,
+    /// The wait for the answer to the request under way, or to the last one.
+    clock: Option<clock::Clock>,
+    /// When the last speech heard while waiting ended.
+    spoke: Instant,
     text: String,
     vad: vad::Vad,
     /// Whether speech started since listening began.
@@ -607,6 +612,8 @@ impl Engine {
             wake_words: config.wake.clone(),
             state: State::Idle,
             since: Instant::now(),
+            clock: None,
+            spoke: Instant::now(),
             text: String::new(),
             vad: vad::Vad::default(),
             heard: false,
@@ -741,6 +748,10 @@ impl Engine {
         self.state = state;
         self.since = Instant::now();
         self.dirty = true;
+        // A new request, or this one given up: its wait no longer counts.
+        if state == State::Listening || (state == State::Idle && self.clock.as_ref().is_some_and(|c| !c.done())) {
+            self.clock = None;
+        }
         match state {
             State::Listening | State::Confirm => {
                 // Woken: from just after the name, perhaps already talking.
@@ -917,7 +928,7 @@ impl Engine {
                 self.analyzer.push(block);
                 match event {
                     Some(vad::Event::Started) => self.heard = true,
-                    Some(vad::Event::Ended) => self.heard_all(),
+                    Some(vad::Event::Ended) => self.heard_all(vad::PAUSE),
                     None => {}
                 }
             }
@@ -938,6 +949,7 @@ impl Engine {
                 }
             }
             Some(vad::Event::Ended) => {
+                self.spoke = before(vad::PAUSE);
                 if let Some(recording) = self.recording.take() {
                     self.ask(Job::Wake, recording);
                     // From 300 ms back: the next words may have begun,
@@ -957,8 +969,8 @@ impl Engine {
     }
 
     /// The request (or the answer to a question) is over: the pause after
-    /// it, or too long.
-    fn heard_all(&mut self) {
+    /// it (`pause`, already waited), or too long.
+    fn heard_all(&mut self, pause: Duration) {
         let audio = self.recording.take().unwrap_or_default();
         log::info!("aigent: heard {:.1} s", audio.len() as f32 / mic::RATE as f32);
         let job = if self.state == State::Confirm {
@@ -966,6 +978,9 @@ impl Engine {
         } else {
             Job::Request
         };
+        if job == Job::Request {
+            self.clock = Some(clock::Clock::start(before(pause)));
+        }
         self.enter(State::Thinking);
         if self.demo == Demo::Off {
             self.ask(job, audio);
@@ -1023,6 +1038,7 @@ impl Engine {
                     // English ("Jarvis, que horas são?" as "Jarvis
                     // Kerasom.").
                     log::info!("aigent: woken, with a request");
+                    self.clock = Some(clock::Clock::start(self.spoke));
                     self.enter(State::Thinking);
                     let cut = name_end(&audio, &heard.text, taken);
                     log::debug!(
@@ -1035,6 +1051,7 @@ impl Engine {
                     // The name, a pause, and the request, all said before
                     // Whisper had the name.
                     log::info!("aigent: woken, the request already said");
+                    self.clock = Some(clock::Clock::start(self.spoke));
                     let audio = self.after_wake.take().unwrap_or_default();
                     self.enter(State::Thinking);
                     self.ask(Job::Request, audio);
@@ -1103,6 +1120,7 @@ impl Engine {
             return;
         }
         log::info!("aigent: request ({language}) for {}: {request:?}", self.agent);
+        self.step("heard");
         self.language = if language == "en" { "en" } else { "pt" };
         self.text = request.clone();
         self.request = request.clone();
@@ -1141,6 +1159,7 @@ impl Engine {
     /// The request is sorted: announced and given to the agent, or
     /// answered by the voice.
     fn routed(&mut self, route: voice::Route) {
+        self.step("sorted");
         match route {
             voice::Route::Task => {
                 if self.start_agent() {
@@ -1235,6 +1254,7 @@ impl Engine {
                 return;
             }
             None => {
+                self.step("voice");
                 self.speech += 1;
                 self.parts = Some(self.speech);
                 self.speaking = Some((self.speech, Then::Wait));
@@ -1308,6 +1328,7 @@ impl Engine {
 
     /// The agent's answer, said.
     fn answered(&mut self, answer: anyhow::Result<agent::Answer>) {
+        self.step("agent");
         // An approval left asking (the agent gave up meanwhile).
         if let Some(mut reply) = self.approval.take() {
             let _ = reply.write_all(b"{\"approved\":false}\n");
@@ -1377,6 +1398,9 @@ impl Engine {
         self.text = detail;
         self.approval = Some(reply);
         self.retried = false;
+        if let Some(clock) = &mut self.clock {
+            clock.pause();
+        }
         self.say(&question, Then::Confirm);
     }
 
@@ -1392,7 +1416,27 @@ impl Engine {
         }
         self.speaker.hush.store(true, Ordering::SeqCst);
         self.speaking = None;
+        if let Some(clock) = &mut self.clock {
+            clock.resume();
+        }
         self.enter(State::Thinking);
+    }
+
+    /// A step of the answer is done, for the log.
+    fn step(&mut self, step: &'static str) {
+        if let Some(clock) = &mut self.clock {
+            clock.step(step);
+        }
+    }
+
+    /// The answer's first sound: the wait is over.
+    fn answer_heard(&mut self) {
+        if let Some(clock) = self.clock.as_mut().filter(|c| !c.done()) {
+            clock.step("spoken");
+            clock.finish();
+            log::info!("aigent: answered in {}", clock.summary());
+            self.dirty = true;
+        }
     }
 
     /// Stops everything: the agent, the voice, a question.
@@ -1418,6 +1462,9 @@ impl Engine {
             self.voice.push(&vec![0.0; (self.voice_rate / FRAME_RATE) as usize]);
             return self.voice.frame();
         };
+        if self.speaking == Some((playing.id, Then::Wait)) {
+            self.answer_heard();
+        }
         if self.voice_at.0 != Some(playing.since) {
             self.voice_at = (Some(playing.since), 0);
             if playing.rate != self.voice_rate {
@@ -1446,7 +1493,7 @@ impl Engine {
                 };
                 if (!self.heard && elapsed >= patience) || elapsed >= LONGEST {
                     if self.heard {
-                        self.heard_all();
+                        self.heard_all(Duration::ZERO);
                     } else if self.state == State::Confirm {
                         let heard = self.recording.as_deref().unwrap_or_default();
                         let loudest = heard
@@ -1458,6 +1505,7 @@ impl Engine {
                     } else {
                         log::info!("aigent: nothing heard");
                         if self.demo == Demo::On {
+                            self.clock = Some(clock::Clock::start(Instant::now()));
                             self.enter(State::Thinking);
                         } else {
                             self.enter(State::Idle);
@@ -1468,6 +1516,7 @@ impl Engine {
                 }
             }
             State::Thinking if self.demo == Demo::On && elapsed >= Duration::from_millis(1500) => {
+                self.answer_heard();
                 self.enter(State::Speaking);
             }
             State::Speaking if self.demo == Demo::On => {
@@ -1496,11 +1545,23 @@ impl Engine {
             text: self.text.clone(),
             off: self.off.load(Ordering::SeqCst),
             profile: self.profile.name().to_owned(),
+            waited: self
+                .clock
+                .as_ref()
+                .filter(|c| c.counting() || c.done())
+                .map(|c| c.waited().as_secs_f32()),
+            counting: self.clock.as_ref().is_some_and(clock::Clock::counting),
         };
         let mut line = serde_json::to_vec(&frame).expect("a frame serialises");
         line.push(b'\n');
         self.clients.retain_mut(|client| client.write_all(&line).is_ok());
     }
+}
+
+/// `ago` before now.
+fn before(ago: Duration) -> Instant {
+    let now = Instant::now();
+    now.checked_sub(ago).unwrap_or(now)
 }
 
 /// Where in `audio` the first `taken` words of `text` (the wake word) end,
